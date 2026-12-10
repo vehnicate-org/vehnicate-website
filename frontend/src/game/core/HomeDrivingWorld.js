@@ -1209,15 +1209,19 @@ export class DrivingWorld {
     let spawn = this.findSpawn(x, z)
     if (!spawn) {
       const ring = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
-      for (const [dx, dz] of ring) {
-        try {
-          await this.loadTile(tx + dx, tz + dz)
-        } catch (error) {
-          if (this.signal?.aborted) throw error
-          continue
+      // (a second go at any tile that failed: a slow phone connection drops the odd one)
+      for (let pass = 0; pass < 2 && !spawn; pass += 1) {
+        for (const [dx, dz] of ring) {
+          if (pass && this.tiles.get(`${tx + dx},${tz + dz}`)?.state !== 'failed') continue
+          try {
+            await this.loadTile(tx + dx, tz + dz, pass)
+          } catch (error) {
+            if (this.signal?.aborted) throw error
+            continue
+          }
+          spawn = this.findSpawn(x, z)
+          if (spawn) break
         }
-        spawn = this.findSpawn(x, z)
-        if (spawn) break
       }
     }
     if (!spawn) throw new Error('No drivable roads were found at that spot.')

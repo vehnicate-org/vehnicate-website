@@ -1065,3 +1065,23 @@
     height: 92px;
   }
 }
+
+/* ---- phones: the game covers the whole screen while you drive (see phoneFull) */
+.drive-game-section.is-phone-full {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  border: 0;
+}
+
+/* (and before you start, a phone held sideways sees the whole start screen) */
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .drive-game-section {
+    height: 100svh;
+    min-height: 0;
+  }
+}
