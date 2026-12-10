@@ -1,6 +1,6 @@
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://mmjusghgeedycrrfdejg.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_unNgZxi4yyID9qAAy3d2dg_dGJLpv3N'
-const ELLAR_TOTALS_URL = 'https://vehnicate-mapsellar-production.up.railway.app/public/ellar-totals'
+const ELLAR_TOTALS_URL = 'https://web-production-d6ce5f13.up.railway.app/public/ellar-totals'
 const PAGE_SIZE = 1000
 
 const headers = {
