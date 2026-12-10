@@ -1,0 +1,1067 @@
+/* Additions for look-around, time of day, and the expandable search map.
+   Imported after HomeDrivingGame.css. */
+
+.drive-game-canvas {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+/* ---- time of day */
+.drive-time {
+  position: absolute;
+  z-index: 1;
+  top: 130px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  padding: 5px 6px 5px 12px;
+  background: rgba(19, 25, 26, .55);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(12px);
+  color: #fff;
+}
+
+.drive-time-clock {
+  font: 500 13px "Space Grotesk", Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.drive-time-picker {
+  display: flex;
+  gap: 3px;
+}
+
+.drive-time-picker button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, .72);
+}
+
+.drive-time-picker button:hover {
+  background: rgba(255, 255, 255, .14);
+}
+
+.drive-time-picker button.is-selected {
+  background: #f0f0f0;
+  color: #151515;
+}
+
+/* ---- map: small preview and expanded explorer */
+.drive-map-context[role='button'] {
+  cursor: pointer;
+}
+
+.drive-map-context:focus-visible {
+  outline: 2px solid #e6f4cf;
+  outline-offset: 2px;
+}
+
+.drive-map-lens {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, .6);
+  border-radius: 50%;
+  background: rgba(19, 25, 26, .78);
+  color: #fff;
+  cursor: pointer;
+}
+
+.drive-map-lens:hover {
+  background: #e6f4cf;
+  color: #18201a;
+}
+
+.drive-map-context.is-expanded {
+  inset: 14px;
+  z-index: 4;
+  width: auto;
+  height: auto;
+  border-radius: 16px;
+  cursor: default;
+}
+
+.drive-map-context.is-expanded .drive-map-frame {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+  transition: none;
+}
+
+.drive-map-context.is-expanded .drive-map-credit {
+  right: auto;
+  left: 8px;
+  bottom: 8px;
+  font-size: 9px;
+}
+
+.drive-map-context.is-expanded .leaflet-control-zoom {
+  margin: 0 10px 12px 0;
+  border: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+}
+
+.drive-map-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+  pointer-events: none;
+}
+
+.drive-map-panel > * {
+  pointer-events: auto;
+}
+
+.drive-map-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 14px;
+  padding: 7px 7px 7px 12px;
+  background: rgba(19, 25, 26, .88);
+  color: #fff;
+  backdrop-filter: blur(12px);
+}
+
+.drive-map-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font: 500 13px Inter, system-ui, sans-serif;
+}
+
+.drive-map-search input::placeholder {
+  color: rgba(255, 255, 255, .55);
+}
+
+.drive-map-search button {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 12px;
+  background: #e6f4cf;
+  color: #18201a;
+  font: 650 12px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.drive-map-search button:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+.drive-map-search .drive-map-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+}
+
+.drive-map-results {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 14px;
+  background: rgba(19, 25, 26, .92);
+  backdrop-filter: blur(12px);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.drive-map-results button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drive-map-results button:hover,
+.drive-map-results button:focus-visible {
+  background: rgba(255, 255, 255, .12);
+}
+
+.drive-map-results strong {
+  font: 600 13px Inter, system-ui, sans-serif;
+}
+
+.drive-map-results span {
+  color: rgba(255, 255, 255, .66);
+  font: 11px/1.3 Inter, system-ui, sans-serif;
+}
+
+.drive-map-note {
+  margin: 0;
+  align-self: flex-start;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: rgba(19, 25, 26, .82);
+  color: rgba(255, 255, 255, .82);
+  font: 12px Inter, system-ui, sans-serif;
+}
+
+.drive-map-note.is-error {
+  color: #ffd2c9;
+}
+
+.drive-map-pin-card {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.drive-map-pin-card button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: #e6f4cf;
+  color: #18201a;
+  font: 650 12px Inter, system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+  cursor: pointer;
+}
+
+.drive-map-pin-card button.is-quiet {
+  background: rgba(19, 25, 26, .88);
+  color: #fff;
+}
+
+.drive-map-pin span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #e5533d;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+
+@media (max-width: 760px) {
+  .drive-time {
+    top: 176px;
+    right: auto;
+    left: 14px;
+  }
+
+  .drive-map-context.is-expanded {
+    inset: 8px;
+  }
+}
+/* ---- steering wheel: speedometer + F|R on the hub, controls legend above (fades once moving).
+   The layer turns with the wheel; the frame loop sets its transform around the wheel centre. */
+.drive-wheel-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: 50% 104%;
+  will-change: transform;
+}
+
+.drive-wheel-hud {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(14px, 3.2vh, 28px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.drive-wheel-hud .drive-speed {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(10, 13, 14, .72);
+}
+
+.drive-wheel-hud .drive-speed strong {
+  font-size: 22px;
+}
+
+.drive-wheel-hud .drive-gear-picker {
+  background: rgba(10, 13, 14, .72);
+}
+
+/* ---- title and current road / area, top centre */
+.drive-top {
+  position: absolute;
+  z-index: 1;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(420px, 60vw);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .4);
+}
+
+/* ---- title: a glass bubble in the top left, matching the time-of-day picker */
+.drive-title {
+  position: absolute;
+  z-index: 1;
+  top: 82px;
+  left: 18px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  padding: 11px 14px;
+  background: rgba(19, 25, 26, .55);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font: 700 13px/1 "Space Grotesk", Inter, system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: none; /* "vehnicate economy", in small letters like the brand */
+  color: rgba(255, 255, 255, .95);
+  pointer-events: none;
+}
+
+/* ---- sound: top right corner, muted until switched on */
+.drive-mute {
+  position: absolute;
+  z-index: 1;
+  top: 82px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  background: rgba(19, 25, 26, .55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, .8);
+  cursor: pointer;
+}
+
+.drive-mute:hover { background: rgba(40, 48, 50, .7); }
+.drive-mute.is-on { background: #f0f0f0; color: #151515; }
+
+/* ---- horn and headlight switches, to the right of the wheel hub */
+.drive-stalks {
+  position: absolute;
+  left: calc(50% + 120px);
+  bottom: clamp(14px, 3.2vh, 28px);
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.drive-stalks button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 52px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 12px;
+  background: rgba(10, 13, 14, .72);
+  color: #fff;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drive-stalks small {
+  font: 600 9px/1 Inter, system-ui, sans-serif;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  opacity: .8;
+}
+
+.drive-horn:active { background: rgba(230, 180, 60, .85); color: #151515; }
+.drive-beam.is-low { color: #bfe3ff; }
+.drive-beam.is-high { background: #dff0ff; color: #0d2a44; }
+
+.drive-location {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+}
+
+/* road and area names in a pixel font: white letters with a hard dark outline, no blur */
+.drive-location strong {
+  font: 600 24px/1.1 "Pixelify Sans", "Space Grotesk", system-ui, sans-serif;
+  color: #fffaf0;
+  text-shadow: 2px 0 #1b1712, -2px 0 #1b1712, 0 2px #1b1712, 0 -2px #1b1712,
+    2px 2px #1b1712, -2px 2px #1b1712, 2px -2px #1b1712, -2px -2px #1b1712, 0 4px rgba(27, 23, 18, .45);
+}
+
+.drive-location span {
+  font: 600 15px/1.2 "Pixelify Sans", Inter, system-ui, sans-serif;
+  color: #fffaf0;
+  letter-spacing: .02em;
+  text-shadow: 1px 0 #1b1712, -1px 0 #1b1712, 0 1px #1b1712, 0 -1px #1b1712,
+    1px 1px #1b1712, -1px 1px #1b1712, 1px -1px #1b1712, -1px -1px #1b1712;
+}
+
+.drive-buffering.is-warning {
+  top: 188px;
+  border-color: rgba(255, 196, 120, .6);
+  background: rgba(120, 50, 20, .72);
+  color: #ffe2c4;
+}
+
+/* ---- fast-travel places inside the city */
+.drive-map-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.drive-map-places button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: rgba(19, 25, 26, .88);
+  color: #fff;
+  font: 600 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.drive-map-places button:hover,
+.drive-map-places button:focus-visible {
+  background: #e6f4cf;
+  color: #18201a;
+}
+
+@media (max-width: 760px) {
+  .drive-top {
+    top: 128px;
+    width: min(300px, 70vw);
+  }
+
+  .drive-title {
+    top: 76px;
+    left: 14px;
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+
+  .drive-mute {
+    top: 76px;
+    right: 14px;
+  }
+
+  /* on a phone the switches sit above the accelerator pedal */
+  .drive-stalks {
+    left: auto;
+    right: 14px;
+    bottom: 196px;
+    flex-direction: column;
+  }
+
+  .drive-buffering {
+    top: 184px;
+  }
+
+  .drive-buffering.is-warning {
+    top: 222px;
+  }
+
+  .drive-location strong {
+    font-size: 18px;
+  }
+
+  .drive-wheel-hud .drive-speed strong {
+    font-size: 18px;
+  }
+
+  /* the wheel is small on phones: lift the hub readout above the minimap and touch keys */
+  .drive-wheel-hud {
+    bottom: 132px;
+  }
+}
+
+/* ---- phone pedals either side of the wheel: B (brake) left, A (accelerator) right */
+.drive-pedals {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 64px 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 14px;
+  pointer-events: none;
+}
+
+.drive-pedal {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 76px;
+  height: 112px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 14px 14px 20px 20px;
+  /* ribbed rubber pad */
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, .07) 0 6px, transparent 6px 12px),
+    rgba(20, 24, 26, .78);
+  color: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform-origin: 50% 100%;
+  transition: transform .08s ease, background-color .08s ease;
+  backdrop-filter: blur(8px);
+}
+
+.drive-pedal span {
+  font: 800 30px/1 "Space Grotesk", Inter, system-ui, sans-serif;
+}
+
+.drive-pedal small {
+  font: 600 9px/1 Inter, system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  opacity: .8;
+}
+
+.drive-pedal.is-accelerator {
+  width: 66px;
+  height: 124px;
+  border-color: rgba(150, 230, 160, .55);
+}
+
+.drive-pedal.is-brake {
+  border-color: rgba(255, 150, 140, .55);
+}
+
+.drive-pedal:active {
+  transform: perspective(300px) rotateX(18deg) scale(.97);
+  background-color: rgba(60, 70, 74, .85);
+}
+
+/* with pedals on screen the minimap moves up to the top right */
+.drive-game-section:has(.drive-pedals) .drive-map-context:not(.is-expanded) {
+  top: 176px;
+  bottom: auto;
+  left: auto;
+  right: 17px;
+}
+
+.drive-steer-fallback {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 196px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 90px;
+}
+
+.drive-steer-fallback button {
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(255, 255, 255, .4);
+  border-radius: 50%;
+  background: rgba(19, 25, 26, .7);
+  color: #fff;
+  font: 600 26px/1 Inter, system-ui, sans-serif;
+  touch-action: none;
+}
+
+.drive-tilt-hint {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 200px;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(19, 25, 26, .66);
+  color: #fff;
+  font: 600 11px Inter, system-ui, sans-serif;
+  pointer-events: none;
+}
+
+/* "vehnicate hasn't been there yet" at the edge of the driven roads */
+.drive-buffering.drive-nodata {
+  max-width: min(520px, 86vw);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+}
+
+/* ---- speed + F/R drawn into the instrument cluster's digital panel (positioned every frame
+   from the cockpit's projection; laid out at 132 x 76 px and scaled to the panel) */
+.drive-wheel-hud.drive-cluster-lcd {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  z-index: 1;
+  width: 132px;
+  height: 76px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.drive-cluster-lcd .drive-speed {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.drive-cluster-lcd .drive-speed strong {
+  font: 500 30px/1 "Space Grotesk", Inter, system-ui, sans-serif;
+  color: #c9f1ff;
+  text-shadow: 0 0 6px rgba(110, 210, 255, .55);
+  letter-spacing: .01em;
+}
+
+.drive-cluster-lcd .drive-speed small {
+  color: rgba(170, 220, 240, .7);
+  font: 600 10px Inter, system-ui, sans-serif;
+}
+
+.drive-cluster-lcd .drive-gear-picker {
+  padding: 0;
+  gap: 16px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.drive-cluster-lcd .drive-gear-picker button {
+  width: 34px;
+  height: 28px;
+  border-radius: 4px;
+  color: rgba(150, 190, 205, .38);
+  font: 800 24px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.drive-cluster-lcd .drive-gear-picker button.is-selected {
+  background: none;
+  color: #8ff0a8;
+  text-shadow: 0 0 6px rgba(120, 255, 160, .6);
+}
+
+@media (max-width: 760px) {
+  .drive-wheel-hud.drive-cluster-lcd { bottom: auto; }
+  .drive-cluster-lcd .drive-speed strong { font-size: 30px; }
+}
+
+/* ---- talking: subtitles, "press E / T" hints, on-foot controls ---- */
+.drive-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  z-index: 6;
+  transform: translateX(-50%);
+  max-width: min(720px, 86%);
+  padding: 10px 18px 12px;
+  border-radius: 14px;
+  background: rgba(8, 10, 14, .72);
+  color: #fff;
+  text-align: center;
+  font: 500 17px/1.4 Inter, system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+  pointer-events: none;
+}
+.drive-subtitle b {
+  display: block;
+  margin-bottom: 2px;
+  color: #8ff0a8;
+  font: 700 12px/1.2 "Space Grotesk", Inter, system-ui, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.drive-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 999px;
+  background: rgba(8, 10, 14, .62);
+  color: #fff;
+  font: 600 14px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.drive-foot-legend {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(8, 10, 14, .5);
+  color: rgba(255, 255, 255, .85);
+  font: 500 12px Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.drive-foot-legend kbd {
+  margin: 0 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .15);
+  font: 600 11px ui-monospace, Consolas, monospace;
+}
+@media (max-width: 760px) {
+  .drive-subtitle { font-size: 14px; bottom: 22%; }
+  .drive-prompt { bottom: 26%; }
+}
+
+/* driving on a road no vehnicate user has mapped yet: a note just above the steering wheel */
+.drive-unmapped {
+  position: absolute;
+  left: 50%;
+  bottom: 19%;
+  z-index: 6;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(460px, 84%);
+  padding: 8px 16px 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 214, 102, .45);
+  background: rgba(8, 10, 14, .7);
+  color: #fff;
+  text-align: center;
+  font: 500 13px/1.35 Inter, system-ui, sans-serif;
+  pointer-events: none;
+}
+.drive-unmapped b { color: #ffd666; font-weight: 700; font-size: 14px; }
+@media (max-width: 640px) {
+  .drive-unmapped { bottom: 31%; font-size: 12px; }
+}
+
+/* indicators: green arrows either side of the speed on the cluster, blinking ~1.4 Hz */
+.drive-ind {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 700 18px/1 system-ui, sans-serif;
+  color: rgba(120, 200, 140, .16);
+  pointer-events: none;
+}
+.drive-ind.is-left { left: -26px; }
+.drive-ind.is-right { right: -26px; }
+.drive-ind.is-on { animation: drive-ind-blink .72s steps(1, end) infinite; }
+@keyframes drive-ind-blink {
+  0% { color: #6dff8e; text-shadow: 0 0 8px rgba(110, 255, 150, .85); }
+  50% { color: rgba(120, 200, 140, .16); text-shadow: none; }
+}
+/* on a phone: an arrow button either side of the steering wheel */
+.drive-ind-buttons { position: absolute; left: 50%; bottom: 245px; z-index: 6; width: 0; height: 0; }
+.drive-ind-button {
+  position: absolute;
+  top: 0;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 50%;
+  background: rgba(8, 10, 14, .55);
+  color: rgba(160, 230, 180, .7);
+  font: 700 18px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+}
+.drive-ind-button.is-left { right: 108px; }
+.drive-ind-button.is-right { left: 108px; }
+@media (hover: none) and (pointer: coarse) { .drive-ind { display: none; } }
+@media (max-width: 520px) {
+  .drive-ind-buttons { bottom: 306px; }
+  .drive-ind-button.is-left { right: 52px; }
+  .drive-ind-button.is-right { left: 52px; }
+}
+.drive-ind-button.is-on { animation: drive-ind-blink .72s steps(1, end) infinite; border-color: rgba(110, 255, 150, .6); }
+
+/* ---- colour grade: the saturation and contrast are done in the renderer's colour maths (a CSS
+   filter or blend mode over the full-screen canvas costs the GPU a pass every frame and could
+   crash Chrome's graphics process in the heavy aerial shots). Only a plain, cheap warm-to-teal
+   wash and a soft sky glow sit on top. */
+.drive-game-grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 90% 45% at 60% 0%, rgba(255, 196, 120, .12), transparent 72%),
+    linear-gradient(180deg, rgba(255, 180, 90, .07) 0%, transparent 45%, rgba(20, 96, 118, .09) 100%);
+}
+
+/* which place you are inside */
+.drive-inside-tag {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  padding: 5px 14px; border-radius: 999px; pointer-events: none; z-index: 6;
+  background: rgba(20, 12, 8, .6); color: #ffe7c4; font: 600 13px/1.2 system-ui, sans-serif;
+  letter-spacing: .04em; text-transform: capitalize;
+}
+
+/* ---- camera switch (chase / cockpit / drone), left of the sound button */
+.drive-camview {
+  position: absolute;
+  z-index: 1;
+  top: 82px;
+  right: 64px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  background: rgba(19, 25, 26, .55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, .85);
+  font: 600 12px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.drive-camview small { font: inherit; }
+.drive-camview:hover { background: rgba(40, 48, 50, .7); }
+
+/* outside the car the speed readout gets its own dark panel */
+.drive-wheel-hud.drive-cluster-lcd.is-outside {
+  height: 64px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 14px;
+  background: rgba(10, 13, 14, .62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (max-width: 760px) {
+  .drive-camview {
+    top: 76px;
+    right: 60px;
+    padding: 0 9px;
+  }
+
+  .drive-camview small { display: none; }
+}
+
+/* ---- vehnicate account: sign in / garage (under the time of day) */
+.drive-account {
+  position: absolute;
+  z-index: 1;
+  top: 178px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  background: rgba(19, 25, 26, .55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, .88);
+  font: 600 12px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.drive-account small { font: inherit; }
+.drive-account:hover { background: rgba(40, 48, 50, .7); }
+.drive-account.is-in { border-color: rgba(34, 196, 131, .6); }
+
+.drive-account-panel {
+  position: absolute;
+  z-index: 30;
+  top: 50%;
+  left: 50%;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  padding: 22px 22px 18px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 18px;
+  background: rgba(16, 22, 23, .92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #eef3f1;
+  font: 400 13px/1.45 Inter, system-ui, sans-serif;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+.drive-account-panel h3 { margin: 0 28px 8px 0; font-size: 17px; font-weight: 700; }
+.drive-account-panel h4 { margin: 16px 0 6px; font-size: 13px; font-weight: 700; color: #9fe6c6; }
+.drive-account-panel p { margin: 0 0 12px; color: rgba(238, 243, 241, .78); }
+.drive-account-close {
+  position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
+  width: 30px; height: 30px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: #fff; cursor: pointer;
+}
+.drive-account-panel form { display: grid; gap: 10px; margin-top: 12px; }
+.drive-account-panel label { display: grid; gap: 4px; font-weight: 600; font-size: 12px; }
+.drive-account-panel input {
+  height: 36px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 10px;
+  background: rgba(255, 255, 255, .06); color: #fff; font: inherit;
+}
+.drive-account-panel form button, .drive-account-google, .drive-account-signout {
+  height: 38px; border: 0; border-radius: 11px; font: 700 13px Inter, system-ui, sans-serif; cursor: pointer;
+}
+.drive-account-panel form button { background: #22c483; color: #062a1c; }
+.drive-account-google { width: 100%; background: #fff; color: #1f1f1f; }
+.drive-account-signout { width: 100%; margin-top: 14px; background: rgba(255, 255, 255, .08); color: #fff; }
+.drive-account-panel button:disabled { opacity: .6; cursor: default; }
+.drive-account-error { color: #ffb4a8 !important; }
+.drive-account-note { font-size: 12px; color: rgba(238, 243, 241, .6) !important; }
+.drive-garage-group small { display: block; margin: 6px 0 4px; color: rgba(238, 243, 241, .6); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.drive-garage-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.drive-wardrobe-view { display: block; width: 100%; height: 230px; border-radius: 10px; margin: 4px 0 10px; background: #2a1d14; }
+.drive-garage-list button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 10px; background: rgba(255, 255, 255, .05); color: #eef3f1; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer;
+}
+.drive-garage-list button.is-on { border-color: #22c483; background: rgba(34, 196, 131, .18); }
+.drive-garage-swatch { width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .4); }
+.drive-garage-credits { margin-top: 14px; font-size: 11px; color: rgba(238, 243, 241, .65); }
+.drive-garage-credits a { color: #9fe6c6; }
+.drive-garage-credits ul { margin: 6px 0 0; padding-left: 16px; }
+
+@media (max-width: 760px) {
+  .drive-account { top: auto; bottom: 150px; right: 12px; }
+}
+
+/* pixel-art look: the canvases are drawn small and scaled up with hard pixel edges */
+.drive-game-canvas.is-pixel {
+  image-rendering: crisp-edges; /* (Firefox) */
+  image-rendering: pixelated;
+}
+.drive-gfx.is-pixel { color: #c8f7c5; }
+
+/* ---- no motion sensor: steer with the left thumb (‹ › bottom left), pedals together on the right */
+.drive-game-section:has(.drive-steer-fallback) .drive-pedals {
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.drive-game-section .drive-steer-fallback {
+  left: 14px;
+  bottom: 64px;
+  transform: none;
+  gap: 10px;
+}
+
+.drive-game-section .drive-steer-fallback button {
+  width: 72px;
+  height: 104px;
+  border-radius: 16px;
+  font: 600 44px/1 Inter, system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  backdrop-filter: blur(8px);
+}
+
+.drive-game-section .drive-steer-fallback button:active {
+  background: rgba(60, 70, 74, .85);
+  transform: scale(.96);
+}
+
+/* ---- phones held sideways (short screens): keep the thumbs' corners clear */
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .drive-game-section .drive-game-footer {
+    top: 10px;
+    bottom: auto;
+    left: 14px;
+    right: auto;
+  }
+
+  .drive-game-section .drive-time {
+    top: 12px;
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .drive-game-section:has(.drive-pedals) .drive-map-context:not(.is-expanded) {
+    top: 124px;
+    left: 14px;
+    right: auto;
+    width: 150px;
+    height: 86px;
+  }
+
+  .drive-pedals {
+    bottom: 12px;
+  }
+
+  .drive-pedal {
+    height: 92px;
+  }
+
+  .drive-pedal.is-accelerator {
+    height: 100px;
+  }
+
+  .drive-game-section .drive-steer-fallback {
+    bottom: 12px;
+  }
+
+  .drive-game-section .drive-steer-fallback button {
+    height: 92px;
+  }
+}
