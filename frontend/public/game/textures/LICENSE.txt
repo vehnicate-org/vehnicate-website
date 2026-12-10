@@ -1,0 +1,2 @@
+Poly Haven textures (https://polyhaven.com), licensed CC0 1.0 (public domain).
+asphalt_02, interlocking_concrete_pavers, dirt, sparse_grass: 1k JPG, diffuse / normal (OpenGL) / roughness.

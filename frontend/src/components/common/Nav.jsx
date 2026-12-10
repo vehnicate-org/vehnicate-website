@@ -24,7 +24,7 @@ const Nav = () => {
     >
       <nav className="container-x flex h-[60px] items-center gap-6">
         <Link to="/" className="flex items-center">
-          <img src="/hn-logo_light.png" alt="vehnicate" className="h-8 w-auto" />
+          <img src="/hn-logo_light.png" alt="vehnicate" className="h-11 w-auto" />
         </Link>
 
         <div className="hidden items-center gap-6 lg:flex">
@@ -58,6 +58,15 @@ const Nav = () => {
             style={{ backgroundImage: 'var(--gradient-cta)', color: 'var(--on-brand)' }}
           >
             Get the app
+          </a>
+          <a
+            href={LINKS.dashboard}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden overflow-hidden rounded-full px-4 py-2 text-[0.875rem] font-semibold sm:block"
+            style={{ backgroundImage: 'var(--gradient-cta)', color: 'var(--on-brand)' }}
+          >
+            Dashboard
           </a>
           <button
             onClick={() => setOpen(!open)}
@@ -95,6 +104,15 @@ const Nav = () => {
               style={{ backgroundImage: 'var(--gradient-cta)', color: 'var(--on-brand)' }}
             >
               Get the app
+            </a>
+            <a
+              href={LINKS.dashboard}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 overflow-hidden rounded-full px-4 py-3 text-center text-[0.9375rem] font-semibold"
+              style={{ backgroundImage: 'var(--gradient-cta)', color: 'var(--on-brand)' }}
+            >
+              Dashboard
             </a>
           </div>
         </div>

@@ -6,7 +6,7 @@ import Footer from './Footer'
 import SiteBackground from './SiteBackground'
 
 const TITLES = {
-  '/': 'vehnicate — get rewarded for every pothole you drive over',
+  '/': 'vehnicate: get rewarded for every pothole you drive over.',
   '/what': 'how it works — vehnicate',
   '/why': 'why we care — vehnicate',
   '/app': 'get the app — vehnicate',
