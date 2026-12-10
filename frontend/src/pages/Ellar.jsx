@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { PrimaryButton } from '../components/ui/Button'
 import EllarOrbit from '../components/sections/EllarOrbit'
 
-const TOTALS_URL = 'https://vehnicate-mapsellar-production.up.railway.app/public/ellar-totals'
+const TOTALS_URL = 'https://web-production-d6ce5f13.up.railway.app/public/ellar-totals'
 
 const Ellar = () => {
   const [totals, setTotals] = useState(null)

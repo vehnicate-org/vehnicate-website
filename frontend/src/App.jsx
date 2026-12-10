@@ -1,4 +1,6 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Layout from './components/common/Layout'
 import Home from './pages/Home'
 import What from './pages/What'
@@ -11,25 +13,60 @@ import MapPage from './pages/MapPage'
 import Products from './pages/Products'
 import Contact from './pages/Contact'
 import WaitlistPage from './pages/WaitlistPage'
+import Game from './pages/Game'
+import IntroAnimation from './components/common/IntroAnimation'
+
+const SPLASH_SESSION_KEY = 'vehnicateSplashPlayed'
 
 function App() {
+  const location = useLocation()
+  const initialLocationKey = useRef(location.key)
+  const [showSplash, setShowSplash] = useState(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+    if (window.__appAlreadyLoaded) return false
+    if (window.sessionStorage.getItem(SPLASH_SESSION_KEY) === 'played') return false
+
+    const navigationType =
+      window.performance.getEntriesByType('navigation')[0]?.type
+    return navigationType !== 'back_forward'
+  })
+
+  const handleSplashComplete = useCallback(() => {
+    window.__appAlreadyLoaded = true
+    window.sessionStorage.setItem(SPLASH_SESSION_KEY, 'played')
+    setShowSplash(false)
+  }, [])
+
+  useEffect(() => {
+    if (location.key !== initialLocationKey.current && showSplash) {
+      handleSplashComplete()
+    }
+  }, [handleSplashComplete, location.key, showSplash])
+
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/what" element={<What />} />
-        <Route path="/why" element={<Why />} />
-        <Route path="/app" element={<AppPage />} />
-        <Route path="/ellar" element={<Ellar />} />
-        <Route path="/vmn" element={<Vmn />} />
-        <Route path="/vmn/how-it-works" element={<VmnHowPage />} />
-        <Route path="/map" element={<MapPage />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/waitlist" element={<WaitlistPage />} />
-        <Route path="*" element={<Home />} />
-      </Route>
-    </Routes>
+    <>
+      <Routes>
+        {/* the game runs full page, outside the site layout */}
+        <Route path="/game" element={<Game />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/what" element={<What />} />
+          <Route path="/why" element={<Why />} />
+          <Route path="/app" element={<AppPage />} />
+          <Route path="/ellar" element={<Ellar />} />
+          <Route path="/vmn" element={<Vmn />} />
+          <Route path="/vmn/how-it-works" element={<VmnHowPage />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/products" element={<Products />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/waitlist" element={<WaitlistPage />} />
+          <Route path="*" element={<Home />} />
+        </Route>
+      </Routes>
+      <AnimatePresence>
+        {showSplash && location.pathname !== '/game' && <IntroAnimation onComplete={handleSplashComplete} />}
+      </AnimatePresence>
+    </>
   )
 }
 
