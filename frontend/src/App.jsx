@@ -17,6 +17,7 @@ import Game from './pages/Game'
 import IntroAnimation from './components/common/IntroAnimation'
 
 const SPLASH_SESSION_KEY = 'vehnicateSplashPlayed'
+const isGameSubdomain = window.location.hostname.startsWith('game.')
 
 function App() {
   const location = useLocation()
@@ -46,25 +47,31 @@ function App() {
   return (
     <>
       <Routes>
-        {/* the game runs full page, outside the site layout */}
-        <Route path="/game" element={<Game />} />
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/what" element={<What />} />
-          <Route path="/why" element={<Why />} />
-          <Route path="/app" element={<AppPage />} />
-          <Route path="/ellar" element={<Ellar />} />
-          <Route path="/vmn" element={<Vmn />} />
-          <Route path="/vmn/how-it-works" element={<VmnHowPage />} />
-          <Route path="/map" element={<MapPage />} />
-          <Route path="/products" element={<Products />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/waitlist" element={<WaitlistPage />} />
-          <Route path="*" element={<Home />} />
-        </Route>
+        {isGameSubdomain ? (
+          <Route path="*" element={<Game />} />
+        ) : (
+          <>
+            {/* the game runs full page, outside the site layout */}
+            <Route path="/game" element={<Game />} />
+            <Route element={<Layout />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/what" element={<What />} />
+              <Route path="/why" element={<Why />} />
+              <Route path="/app" element={<AppPage />} />
+              <Route path="/ellar" element={<Ellar />} />
+              <Route path="/vmn" element={<Vmn />} />
+              <Route path="/vmn/how-it-works" element={<VmnHowPage />} />
+              <Route path="/map" element={<MapPage />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/waitlist" element={<WaitlistPage />} />
+              <Route path="*" element={<Home />} />
+            </Route>
+          </>
+        )}
       </Routes>
       <AnimatePresence>
-        {showSplash && location.pathname !== '/game' && <IntroAnimation onComplete={handleSplashComplete} />}
+        {showSplash && !isGameSubdomain && location.pathname !== '/game' && <IntroAnimation onComplete={handleSplashComplete} />}
       </AnimatePresence>
     </>
   )
