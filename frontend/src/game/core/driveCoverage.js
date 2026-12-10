@@ -164,6 +164,12 @@ export function coveragePlaces(coverage, onUpdate) {
 // 8 neighbours (so a dense neighbourhood wins over one busy corner), then the real point
 // nearest that neighbourhood's centre of mass.
 export function densestCoverage(coverage) {
+  return densestCoverageList(coverage, 1)[0] || null
+}
+
+// The busiest driven areas, best first, each at least ~1.5 km from the ones before it: places
+// to start from, in order, if the first one can't be loaded
+export function densestCoverageList(coverage, count = 4) {
   const G = 0.005
   const cells = new Map()
   coverage.points.forEach(([lat, lon]) => {
@@ -174,7 +180,7 @@ export function densestCoverage(coverage) {
     c.lon += lon
     cells.set(key, c)
   })
-  let best = null
+  const ranked = []
   cells.forEach((_, key) => {
     const [i, j] = key.split(':').map(Number)
     const sum = { n: 0, lat: 0, lon: 0 }
@@ -184,11 +190,19 @@ export function densestCoverage(coverage) {
         if (c) { sum.n += c.n; sum.lat += c.lat; sum.lon += c.lon }
       }
     }
-    if (!best || sum.n > best.n) best = sum
+    if (sum.n) ranked.push(sum)
   })
-  if (!best) return null
-  const near = nearestCoverage(coverage, best.lat / best.n, best.lon / best.n)
-  return near ? { lat: near.lat, lon: near.lon, count: best.n } : null
+  ranked.sort((p, q) => q.n - p.n)
+  const out = []
+  for (const r of ranked) {
+    if (out.length >= count) break
+    const lat = r.lat / r.n
+    const lon = r.lon / r.n
+    if (out.some((o) => Math.hypot(o.lat - lat, (o.lon - lon) * Math.cos((lat * Math.PI) / 180)) * 111.3 < 1.5)) continue
+    const near = nearestCoverage(coverage, lat, lon)
+    if (near) out.push({ lat: near.lat, lon: near.lon, count: r.n })
+  }
+  return out
 }
 
 // The coverage point nearest (lat, lon), and how far it is (km).

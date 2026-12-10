@@ -19,7 +19,11 @@ import { CREDITS, SKINS, VEHICLES, loadGarage, saveGarage, seatOf } from './driv
 import { CAMERA_LABELS, CAMERA_MODES, WALK_LABELS, loadCameraMode, makeSelfCar, outsideCamera, saveCameraMode, selfWalkerLooks, syncSelfCar } from './driveCamera'
 import { cellToBoundary } from 'h3-js'
 import { CITY, insideCity } from './chennaiCity'
-import { coveragePlaces, densestCoverage, loadCoverage, nearestCoverage } from './driveCoverage'
+
+// Where every drive begins, on every device: the densest stretch of vehnicate's data
+// (Iyappanthangal), so the start doesn't depend on how much of the data a device has loaded
+const GAME_START = { lat: 13.03386, lon: 80.13643 }
+import { coveragePlaces, densestCoverageList, loadCoverage, nearestCoverage } from './driveCoverage'
 import { gameAdapters } from '../adapters'
 import { Guide, speak } from './driveTalk'
 import { Economy, menuFor, PLACE_KINDS } from './driveEconomy'
@@ -669,22 +673,31 @@ function HomeDrivingGame() {
         try { coverage = await loadCoverage() } catch { coverage = null }
         if (controller.signal.aborted) return
         coverageRef.current = coverage
-        let origin = CITY.origin
-        let spawn = CITY.spawn
+        const origin = CITY.origin
+        // everyone starts at the same spot, whatever device they're on: the busiest stretch of
+        // vehnicate's data (Iyappanthangal). Only if that can't be loaded, the busiest areas of the
+        // data this device has, then the city's own start.
+        let starts = [GAME_START]
         if (coverage?.points.length) {
-          // start where vehnicate has the most data
-          const dense = densestCoverage(coverage)
-          if (dense) {
-            spawn = { lat: dense.lat, lon: dense.lon }
-            const km = Math.hypot(dense.lat - CITY.origin.lat, (dense.lon - CITY.origin.lon) * Math.cos((dense.lat * Math.PI) / 180)) * 111.3
-            if (km > 60) origin = { lat: dense.lat, lon: dense.lon }
-          }
+          const dense = densestCoverageList(coverage, 3)
+          starts = [GAME_START, ...dense.map((d) => ({ lat: d.lat, lon: d.lon })), CITY.spawn]
           const showPlaces = (list) => { if (!controller.signal.aborted) setPlaces(list) }
           coveragePlaces(coverage, showPlaces).then(showPlaces).catch(() => {})
           setCoverageReady((n) => n + 1)
         }
         const world = new DrivingWorld(controller.signal, origin, coverage)
-        await world.loadInitial(spawn)
+        let lastError = null
+        for (const spawn of starts) {
+          try {
+            await world.loadInitial(spawn)
+            lastError = null
+            break
+          } catch (error) {
+            if (controller.signal.aborted) return
+            lastError = error
+          }
+        }
+        if (lastError) throw lastError
         if (controller.signal.aborted) return
         const traffic = new Traffic(world)
         world.traffic = traffic
@@ -2579,7 +2592,23 @@ function HomeDrivingGame() {
   const stopDrive = () => {
     setRunning(false)
     resetCar()
+    // (phones: out of the browser's full screen too)
+    if (isTouch && document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
   }
+
+  // Phones: while you drive the game takes the whole screen. The browser's own full screen isn't
+  // always there (iPhones have none for a page), so the game also covers the window itself,
+  // sized to what the browser really shows (its address bar and toolbars left out).
+  const phoneFull = isTouch && (running || storyOn)
+  useEffect(() => {
+    if (!phoneFull) return undefined
+    const html = document.documentElement
+    const before = [html.style.overflow, document.body.style.overflow]
+    html.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
+    return () => { html.style.overflow = before[0]; document.body.style.overflow = before[1] }
+  }, [phoneFull])
 
   const selectGear = (nextGear) => {
     gearRef.current = nextGear
@@ -2683,7 +2712,7 @@ function HomeDrivingGame() {
   const phase = phaseOf(clockUi.hours)
 
   return (
-    <section className={`drive-game-section${storyOn ? ' is-story' : ''}${storyMap ? ' is-story-map' : ''}${isTouch && portrait ? ' is-portrait' : ''}`} aria-label="First-person driving game set in Chennai">
+    <section className={`drive-game-section${storyOn ? ' is-story' : ''}${storyMap ? ' is-story-map' : ''}${isTouch && portrait ? ' is-portrait' : ''}${phoneFull ? ' is-phone-full' : ''}`} aria-label="First-person driving game set in Chennai">
       <canvas ref={canvas3dRef} className="drive-game-canvas drive-game-canvas3d" aria-hidden="true" />
       <canvas
         ref={canvasRef}
