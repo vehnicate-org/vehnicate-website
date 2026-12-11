@@ -5,7 +5,7 @@ import {
   Camera, Car, Grid2x2, Lightbulb, LightbulbOff, LogIn, MapPin, Megaphone, Moon, RotateCcw, Search, Sun, Sunrise, Sunset, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { DrivingWorld } from './HomeDrivingWorld'
-import { tiltSteering } from './driveTilt'
+import { headTurnRate, tiltSteering } from './driveTilt'
 import { DriveAudio } from './driveAudio'
 import { COCKPIT_LCD, drawHeld, drawInterior, drawRoomOverlay, drawScene, resetRenderCaches } from './HomeDrivingRender'
 import { GroundLayer } from '../render3d/GroundLayer'
@@ -428,12 +428,23 @@ function syncMap(world, car, map, marker, frameElement, expanded) {
   if (arrow) arrow.style.transform = `rotate(${-car.heading}rad)`
 }
 
+// A jump on foot (space, or Jump on a phone): only from the ground. With Forward held it's a leap
+// forward (a running one when running): over a kerb, a divider, a gap - you take off at full
+// stride even from a standstill.
+function jumpWalker(w, keys) {
+  if (!w || w.jump > 0) return
+  w.vy = 4.1
+  w.jump = 0.001
+  if (keys.has('w')) w.v = Math.max(w.v || 0, keys.has('shift') ? 4.4 : 2.6)
+}
+
 // On foot: W/S walk forward/back (Shift runs), A/D turn, drag to look. Walls, cars and the edge of
 // vehnicate's map stop you just as they stop the car.
 function stepWalker(w, world, keys, dt, clock) {
   const run = keys.has('shift')
   const fwd = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0)
-  const turn = (keys.has('a') ? 1 : 0) - (keys.has('d') ? 1 : 0)
+  // A/D (or the arrows), else the phone tilted like the steering wheel (w.tiltTurn)
+  const turn = ((keys.has('a') ? 1 : 0) - (keys.has('d') ? 1 : 0)) || w.tiltTurn || 0
   w.heading = wrapAngle(w.heading + turn * 2.1 * dt)
   // a body has momentum: you speed up over a couple of steps and slow down the same way
   const want = fwd * (run ? 4.4 : 1.6) * (fwd < 0 ? 0.6 : 1)
@@ -507,6 +518,7 @@ function HomeDrivingGame() {
   const locationRef = useRef({ road: '', area: '', at: 0 })
   const audioRef = useRef(null)
   const hornRef = useRef(false)
+  const lastForwardTapRef = useRef(0)
   // out of the car: where you are on foot, the vehnicate guide, and who you're talking to
   const footRef = useRef({ on: false, walker: null })
   // your look on foot (a signed-in vehnicate user's chosen skin), see selfWalkerLooks
@@ -1158,15 +1170,7 @@ function HomeDrivingGame() {
       if (key === ' ' && footRef.current.on && footRef.current.walker && !interiorRef.current) {
         // jump: only from the ground
         event.preventDefault()
-        const w = footRef.current.walker
-        if (!event.repeat && !(w.jump > 0)) {
-          w.vy = 4.1
-          w.jump = 0.001
-          // jumping with W held is a leap forward (a running one with Shift): over a kerb, a
-          // divider, a gap - you take off at full stride even from a standstill
-          const keys = keysRef.current
-          if (keys.has('w')) w.v = Math.max(w.v || 0, keys.has('shift') ? 4.4 : 2.6)
-        }
+        if (!event.repeat) jumpWalker(footRef.current.walker, keysRef.current)
         return
       }
       if (key === 't') {
@@ -1349,6 +1353,7 @@ function HomeDrivingGame() {
             }
             else if (res) audioRef.current?.crash(Math.min(0.4, res / 8))
           } else {
+            applyPhoneTurn(ins.walker, busy)
             const out = stepInterior(ins.walker, ins.room, busy ? new Set() : keysRef.current, dt)
             if (ins.walker.stepped) audioRef.current?.footstep(false, Math.floor(ins.walker.phase / Math.PI) % 2, ins.room.floor === 'stone' ? 'paving' : 'tile')
             // the door inside: swinging, and shut it bars the way out
@@ -1362,6 +1367,7 @@ function HomeDrivingGame() {
           stepHeld(ins, now / 1000)
         } else if (loaded && foot.on) {
           car.clock += dt
+          applyPhoneTurn(foot.walker)
           stepWalker(foot.walker, world, keysRef.current, dt, car.clock)
           if ((foot.walker.stepped && !(foot.walker.jump > 0)) || foot.walker.landed) audioRef.current?.footstep(foot.walker.run || foot.walker.landed, Math.floor(foot.walker.phase / Math.PI) % 2, world.surfaceAt(foot.walker.x, foot.walker.z))
           if (foot.walker.limitHit === car.clock) car.limitHit = car.clock
@@ -1534,7 +1540,7 @@ function HomeDrivingGame() {
           if (steer > 0.2) ind.armed = true
           else if (ind.armed && steer < 0.04) { ind.dir = 'off'; ind.armed = false; setIndicator('off') }
           const lit = Math.floor(now / 360) % 2 === 0
-          if (lit !== ind.lit) { ind.lit = lit; audioRef.current?.tick(lit) }
+          if (lit !== ind.lit) { ind.lit = lit; if (!footRef.current.on && !interiorRef.current) audioRef.current?.tick(lit) }
         }
         car.indicator = ind.dir
       }
@@ -1944,6 +1950,7 @@ function HomeDrivingGame() {
   // Indicators: the arrow keys (or the arrows beside the wheel on a phone) switch one on, again
   // to switch it off; like a real stalk it cancels itself once you've turned and straightened up.
   const toggleIndicator = (dir) => {
+    if (footRef.current.on || interiorRef.current) return
     const ind = indicatorRef.current
     ind.dir = ind.dir === dir ? 'off' : dir
     ind.armed = false
@@ -2115,7 +2122,24 @@ function HomeDrivingGame() {
   // Tilt steering: hold the phone like a steering wheel and turn it. Reads gravity from the motion
   // sensor, in screen axes so it works in portrait and landscape.
   const tiltRef = useRef({ listening: false })
+  const phoneTurnRef = useRef({ tilt: 0, yaw: 0 })
+  // the phone's turning, handed to a walker for this frame (busy: talking, so it's used up unspent)
+  const applyPhoneTurn = (w, busy = false) => {
+    const phone = phoneTurnRef.current
+    if (!w) return
+    if (!busy) w.heading += phone.yaw
+    phone.yaw = 0
+    w.tiltTurn = busy ? 0 : phone.tilt
+  }
   const [tilt, setTilt] = useState('off') // off | on | unavailable
+  // the "tilt to steer" note: shown for a few seconds when the drive starts (and on getting out)
+  const [tiltHint, setTiltHint] = useState(false)
+  useEffect(() => {
+    if (!running || tilt !== 'on') { setTiltHint(false); return undefined }
+    setTiltHint(true)
+    const id = window.setTimeout(() => setTiltHint(false), 5000)
+    return () => window.clearTimeout(id)
+  }, [running, tilt, onFoot])
   const startTilt = async () => {
     if (!isTouch || tiltRef.current.listening || typeof window === 'undefined') return
     setTilt('off')
@@ -2132,11 +2156,22 @@ function HomeDrivingGame() {
     }
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     let seen = false
+    let last = 0
     const onMotion = (event) => {
       const g = event.accelerationIncludingGravity
       if (!g || g.x === null) return
       if (!seen) { seen = true; setTilt('on') }
-      carRef.current.tiltSteer = tiltSteering(g.x, g.y, g.z || 0, window.screen?.orientation?.angle ?? window.orientation ?? 0, ios)
+      const steer = tiltSteering(g.x, g.y, g.z || 0, window.screen?.orientation?.angle ?? window.orientation ?? 0, ios)
+      carRef.current.tiltSteer = steer
+      const phone = phoneTurnRef.current
+      phone.tilt = steer
+      // on foot, turning the phone like turning your head turns you; the new way stays when the
+      // phone comes back (it's how far it turned that counts, not where it points)
+      const t = performance.now()
+      const dt = last ? Math.min(0.1, (t - last) / 1000) : 0
+      last = t
+      if (footRef.current.on || interiorRef.current?.walker) phone.yaw += (headTurnRate(event.rotationRate, g.x, g.y, g.z || 0, ios) * Math.PI / 180) * dt
+      else phone.yaw = 0
     }
     window.addEventListener('devicemotion', onMotion)
     tiltRef.current = { listening: true, stop: () => window.removeEventListener('devicemotion', onMotion) }
@@ -2617,6 +2652,7 @@ function HomeDrivingGame() {
 
   // horn (H or the horn button, held) and headlights (L or the beam button: off, dipped, high)
   const setHorn = (on) => {
+    if (on && (footRef.current.on || interiorRef.current)) return // (no horn on foot)
     if (hornRef.current === on) return
     hornRef.current = on
     carRef.current.horn = on
@@ -2736,7 +2772,9 @@ function HomeDrivingGame() {
       </div>
       <div ref={wheelLayerRef} className="drive-wheel-layer">
         <div className={`drive-controls-legend${running && legendHidden ? ' is-hidden' : ''}`} aria-hidden={running && legendHidden}>
-          <kbd>W</kbd> accelerate <kbd>A</kbd> left <kbd>D</kbd> right <kbd>S</kbd> brake <kbd>C</kbd> camera
+          {isTouch
+            ? <><b>Accelerate</b> · <b>Brake</b> · {tilt === 'on' ? 'tilt to steer' : <><b>‹</b> <b>›</b> to steer</>} · <b>F / R</b> lever to reverse</>
+            : <><kbd>W</kbd> accelerate <kbd>A</kbd> left <kbd>D</kbd> right <kbd>S</kbd> brake <kbd>C</kbd> camera</>}
         </div>
         <div className="drive-stalks">
           <button
@@ -2887,7 +2925,9 @@ function HomeDrivingGame() {
       {travel.status === 'loading' && <div className="drive-buffering" role="status">Heading to {travel.place}…</div>}
       {running && onFoot && !subtitle && (
         <div className="drive-foot-legend" aria-hidden="true">
-          <kbd>W</kbd> walk <kbd>Shift</kbd> run <kbd>A</kbd><kbd>D</kbd> turn · drag to look · <kbd>E</kbd> car
+          {isTouch
+            ? <>Hold <b>Forward</b> to walk · tap twice and hold to run · {tilt === 'on' ? 'tilt or turn your phone to turn' : <><b>‹</b> <b>›</b> to turn</>} · <b>Jump</b> · drag to look</>
+            : <><kbd>W</kbd> walk <kbd>Shift</kbd> run <kbd>A</kbd><kbd>D</kbd> turn · drag to look · <kbd>E</kbd> car</>}
         </div>
       )}
       {running && subtitle && (
@@ -3026,19 +3066,47 @@ function HomeDrivingGame() {
           ))}
         </div>
       )}
-      {running && isTouch && (
-        <div className="drive-pedals" aria-label="Pedals">
-          {[['s', 'B', 'Brake', 'is-brake'], ['w', 'A', 'Accelerate', 'is-accelerator']].map(([key, letter, label, cls]) => (
-            <button key={key} type="button" className={`drive-pedal ${cls}`} aria-label={label}
-              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setKeyPressed(key, true) }}
-              onPointerUp={() => setKeyPressed(key, false)}
-              onPointerCancel={() => setKeyPressed(key, false)}
-              onLostPointerCapture={() => setKeyPressed(key, false)}
-              onContextMenu={(event) => event.preventDefault()}
-            ><span>{letter}</span><small>{label}</small></button>
-          ))}
-        </div>
-      )}
+      {running && isTouch && (() => {
+        // driving: Brake, the F/R lever, Accelerate. Walking: Backward, Jump, Forward (tap Forward
+        // twice and hold to run)
+        const pedal = (key, letter, label, cls) => (
+          <button key={key} type="button" className={`drive-pedal ${cls}`} aria-label={label}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId)
+              if (key === 'w' && onFoot) {
+                const t = performance.now()
+                if (t - lastForwardTapRef.current < 350) keysRef.current.add('shift')
+                lastForwardTapRef.current = t
+              }
+              setKeyPressed(key, true)
+            }}
+            onPointerUp={() => { setKeyPressed(key, false); if (key === 'w') keysRef.current.delete('shift') }}
+            onPointerCancel={() => { setKeyPressed(key, false); if (key === 'w') keysRef.current.delete('shift') }}
+            onLostPointerCapture={() => { setKeyPressed(key, false); if (key === 'w') keysRef.current.delete('shift') }}
+            onContextMenu={(event) => event.preventDefault()}
+          ><span>{letter}</span><small>{label}</small></button>
+        )
+        return (
+          <div className={`drive-pedals${onFoot ? ' is-walking' : ''}`} aria-label={onFoot ? 'Walking' : 'Pedals'}>
+            <div className="drive-pedal-group">
+              {onFoot ? pedal('s', '↓', 'Backward', 'is-brake') : pedal('s', 'B', 'Brake', 'is-brake')}
+              {onFoot ? (
+                <button type="button" className="drive-pedal is-jump" aria-label="Jump"
+                  onPointerDown={() => jumpWalker(footRef.current.walker, keysRef.current)}
+                  onContextMenu={(event) => event.preventDefault()}
+                ><span>⤒</span><small>Jump</small></button>
+              ) : (
+                <button type="button" className={`drive-gear-lever is-${gear === 'R' ? 'r' : 'f'}`}
+                  aria-label={gear === 'R' ? 'In reverse: tap for forward' : 'In forward: tap for reverse'}
+                  onClick={() => selectGear(gear === 'R' ? 'F' : 'R')}
+                  onContextMenu={(event) => event.preventDefault()}
+                ><b>F</b><span className="drive-gear-slot"><i /></span><b>R</b></button>
+              )}
+            </div>
+            {onFoot ? pedal('w', '↑', 'Forward', 'is-accelerator') : pedal('w', 'A', 'Accelerate', 'is-accelerator')}
+          </div>
+        )
+      })()}
       {running && isTouch && tilt === 'unavailable' && (
         // no motion sensor (or permission refused): steer with on-screen arrows instead
         <div className="drive-steer-fallback" aria-label="Steering">
@@ -3052,7 +3120,7 @@ function HomeDrivingGame() {
           ))}
         </div>
       )}
-      {running && isTouch && tilt === 'on' && !legendHidden && <div className="drive-tilt-hint" role="status">Tilt your phone to steer</div>}
+      {running && isTouch && tilt === 'on' && tiltHint && <div className="drive-tilt-hint" role="status">{onFoot ? 'Tilt or turn your phone to turn' : 'Tilt your phone to steer'}</div>}
       <div className="drive-game-footer">
         <button type="button" onClick={stopDrive}>Exit drive</button>
       </div>

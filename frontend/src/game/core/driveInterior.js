@@ -327,7 +327,7 @@ function finish(room) {
 export function stepInterior(w, room, keys, dt) {
   const run = keys.has('shift')
   const fwd = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0)
-  const turn = (keys.has('a') ? 1 : 0) - (keys.has('d') ? 1 : 0)
+  const turn = ((keys.has('a') ? 1 : 0) - (keys.has('d') ? 1 : 0)) || w.tiltTurn || 0
   w.heading += turn * 2.1 * dt
   const want = fwd * (run ? 2.6 : 1.3) * (fwd < 0 ? 0.6 : 1) // indoors: no sprinting
   w.v = approach(w.v || 0, want, (want ? 5 : 7) * dt)

@@ -13,6 +13,7 @@ const TITLES = {
   '/ellar': 'the Ellar — vehnicate',
   '/vmn': 'merchant network — vehnicate',
   '/map': 'road defect map — vehnicate',
+  '/maps': 'road defect map — vehnicate',
   '/contact': 'contact — vehnicate',
   '/waitlist': 'waitlist — vehnicate',
 }
