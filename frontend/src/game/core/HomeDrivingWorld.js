@@ -979,11 +979,13 @@ export class DrivingWorld {
   async fetchElements(tx, tz, mirror = 0) {
     const box = this.boundsToLatLon(tileBounds(tx, tz))
     try {
-      return await fetchOverpass(
+      const elements = await fetchOverpass(
         buildQuery(box, this.boundsToLatLon(tileBounds(tx, tz, BIG_PAD)), this.boundsToLatLon(tileBounds(tx, tz, 1500))),
         this.signal,
         mirror,
       )
+      this.lastSource = 'overpass'
+      return elements
     } catch (overpassError) {
       if (this.signal?.aborted) throw overpassError
       try {
@@ -996,6 +998,7 @@ export class DrivingWorld {
           'OpenStreetMap area data',
         )
         const elements = parseOsmXml(xml)
+        this.lastSource = 'osm'
         // only this tile's own box: no bridges reaching in from round about, no place names.
         // The tile is filled in from Overpass later (repairTile)
         elements.partial = true
@@ -1224,7 +1227,7 @@ export class DrivingWorld {
         }
       }
     }
-    if (!spawn) throw new Error('No drivable roads were found at that spot.')
+    if (!spawn) throw new Error(`No drivable roads were found at that spot. (${this.spawnReport(x, z)})`)
     return spawn
   }
 
@@ -4586,6 +4589,29 @@ export class DrivingWorld {
       if (score < bestScore && score < 2600) { bestScore = score; best = place }
     })
     return best?.name || ''
+  }
+
+  // Why findSpawn found nothing, in a few numbers, for the error a player can screenshot:
+  // tiles (ready/failed), road pieces near the spot, how many of those are driven / unpaved,
+  // the coverage hexagons known, whether this device can work out a hexagon, and the map source
+  spawnReport(x0, z0) {
+    const tiles = [...this.tiles.values()]
+    const near = this.grid.road.query(x0, z0, 360)
+    const roads = new Set(near.map((s) => s.road))
+    const driven = [...roads].filter((r) => r.driven !== false).length
+    const unpaved = [...roads].filter((r) => r.unpaved).length
+    const cells = this.coverage?.cells
+    const here = this.cellAt(x0, z0)
+    const parts = [
+      `tiles ${tiles.filter((t) => t.state === 'ready').length}/${tiles.length}`,
+      `roads ${roads.size}`,
+      `driven ${driven}`,
+      `unpaved ${unpaved}`,
+      `hexes ${cells ? cells.size : 'none'}`,
+      `hex ${here ? (cells?.has(here) ? 'in' : 'out') : 'error'}`,
+      `src ${this.lastSource || '?'}`,
+    ]
+    return parts.join(', ')
   }
 
   findSpawn(x0 = 0, z0 = 0) {
