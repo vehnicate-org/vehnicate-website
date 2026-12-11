@@ -20,10 +20,9 @@ import { CAMERA_LABELS, CAMERA_MODES, WALK_LABELS, loadCameraMode, makeSelfCar, 
 import { cellToBoundary } from 'h3-js'
 import { CITY, insideCity } from './chennaiCity'
 
-// Where every drive begins, on every device: the densest stretch of vehnicate's data
-// (Iyappanthangal), so the start doesn't depend on how much of the data a device has loaded
-const GAME_START = { lat: 13.03386, lon: 80.13643 }
-import { coveragePlaces, densestCoverageList, loadCoverage, nearestCoverage } from './driveCoverage'
+// Where every drive begins, on every device (desktop and phone alike), whatever data it has loaded
+const GAME_START = { lat: 13.036318528164651, lon: 80.14732226902672 }
+import { coveragePlaces, loadCoverage, nearestCoverage } from './driveCoverage'
 import { gameAdapters } from '../adapters'
 import { Guide, speak } from './driveTalk'
 import { Economy, menuFor, PLACE_KINDS } from './driveEconomy'
@@ -674,13 +673,9 @@ function HomeDrivingGame() {
         if (controller.signal.aborted) return
         coverageRef.current = coverage
         const origin = CITY.origin
-        // everyone starts at the same spot, whatever device they're on: the busiest stretch of
-        // vehnicate's data (Iyappanthangal). Only if that can't be loaded, the busiest areas of the
-        // data this device has, then the city's own start.
-        let starts = [GAME_START]
+        // everyone starts at the same spot, on every device, and nowhere else
+        const starts = [GAME_START]
         if (coverage?.points.length) {
-          const dense = densestCoverageList(coverage, 3)
-          starts = [GAME_START, ...dense.map((d) => ({ lat: d.lat, lon: d.lon })), CITY.spawn]
           const showPlaces = (list) => { if (!controller.signal.aborted) setPlaces(list) }
           coveragePlaces(coverage, showPlaces).then(showPlaces).catch(() => {})
           setCoverageReady((n) => n + 1)
@@ -725,7 +720,7 @@ function HomeDrivingGame() {
 
   useEffect(() => {
     if (!mapRef.current) return undefined
-    const start = CITY.spawn
+    const start = GAME_START
     const map = L.map(mapRef.current, {
       center: [start.lat, start.lon],
       zoom: 16,
