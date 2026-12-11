@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
+import { Analytics } from '@vercel/analytics/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Layout from './components/common/Layout'
 import Home from './pages/Home'
@@ -73,6 +74,7 @@ function App() {
       <AnimatePresence>
         {showSplash && !isGameSubdomain && location.pathname !== '/game' && <IntroAnimation onComplete={handleSplashComplete} />}
       </AnimatePresence>
+      <Analytics />
     </>
   )
 }
