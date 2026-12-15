@@ -287,7 +287,7 @@ export class StructureLayer {
     const idHash = hashText(String(b.id))
     const variant = b.height > 22 ? 2 : idHash % 4
     const shade = 0.92 + ((idHash >>> 8) % 17) / 100 // no two neighbours quite the same paint
-    // the doors (shop fronts, front doors, your home and garage): holes in the wall, see Doors3D
+    // the doors (shop fronts, front doors, your home): holes in the wall, see Doors3D
     const doors = world ? buildingDoors(b, world) : []
     b.faces.forEach((face, fi) => {
       const p = face.p
@@ -506,7 +506,7 @@ export class StructureLayer {
         if (f === 0) {
           if (w.shop || !street) continue
           // the front door, once per wall, in a middle bay
-          const yours = world.homeItem?.building === b.id || world.garageItem?.building === b.id // (its door is your home's / garage's)
+          const yours = world.homeItem?.building === b.id // (its door is your home's)
           if (k === Math.floor(bays / 2) && houseLike && !yours && w.y0 <= 0.5) {
             const dw = 0.55
             const dh = Math.min(2.15, fh - 0.5)
@@ -972,7 +972,7 @@ export class StructureLayer {
     if (!world) return
     // new tiles, and buildings put up along empty streets as you drive (fillRev)
     const revision = (world.revision || 0) * 100000 + (world.fillRev || 0)
-    // your home or garage moved: their walls get their doors cut again (rare: built again)
+    // your home moved: its walls get their doors cut again (rare: built again)
     if ((world.doorRev || 0) !== this.doorRev) {
       this.doorRev = world.doorRev || 0
       this.chunks.forEach((c) => { c.stale = true })

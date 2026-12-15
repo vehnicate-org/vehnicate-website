@@ -14,6 +14,7 @@ import { buildTollPlazas, isPlazaLink, noteTollPoints, tollSolid } from './drive
 import { latLngToCell, gridDisk, cellsToDirectedEdge, directedEdgeToBoundary, cellToLatLng } from 'h3-js'
 import { gpsPointsIn, COVERAGE_RES } from './driveCoverage'
 import { mapillaryEnabled, mapillaryFeatures } from './driveMapillary'
+import { clearLot, findSite, hallBlocks, hallPoint, hallSolids, HALL, inLot, makeGarageItem, ringInLot } from './garageHall'
 
 const OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
@@ -653,7 +654,7 @@ export class DrivingWorld {
     // (and so is a sign board found standing in a carriageway, or under a deck)
     const signQuery = this.grid.sign.query.bind(this.grid.sign)
     this.grid.sign.query = (x, z, r) => signQuery(x, z, r).filter((o) => !o.dead)
-    // (and compound walls and gates taken out, like the stretch in front of your garage)
+    // (and compound walls and gates taken out, like those on your garage's plot)
     const fillQuery = this.grid.fill.query.bind(this.grid.fill)
     this.grid.fill.query = (x, z, r) => fillQuery(x, z, r).filter((o) => !o.dead)
     this.coverage = null
@@ -1282,7 +1283,7 @@ export class DrivingWorld {
       this.fillSegment(seg)
       this.fillRev = (this.fillRev || 0) + 1 // the 3D street layer rebuilds what's near
       const g = this.garageItem
-      if (g && Math.hypot(seg.mx - g.x, seg.mz - g.z) < seg.len / 2 + 40) this.clearGarageDrive()
+      if (g && Math.hypot(seg.mx - g.x, seg.mz - g.z) < seg.len / 2 + 60) this.clearGarage()
     })
   }
 
@@ -1778,7 +1779,7 @@ export class DrivingWorld {
         if (!o.dead && !this.signClear(o)) { o.dead = true; this.fillRev = (this.fillRev || 0) + 1 }
       })
     }))
-    this.clearGarageDrive() // (walls that loaded just now in front of your garage)
+    this.clearGarage() // (whatever loaded just now on your garage's ground)
     buildTollPlazas(this)
     this.revision = (this.revision || 0) + 1 // tells the 3D ground layer to rebuild
   }
@@ -4102,89 +4103,36 @@ export class DrivingWorld {
     this.grid.fill.insertBox(this.homeItem, door.x - 3, door.z - 3, door.x + 3, door.z + 3)
   }
 
-  // Your garage: the nearest other building to your home with a road-facing wall (no shop in it),
-  // its shutter on that wall. Worked out again from the home each time, so it needs no saving.
-  pickGarage(home) {
-    if (!home) return null
-    const options = []
-    this.grid.building.query(home.x, home.z, 90).forEach((b) => {
-      if (b.dead || b.id === home.building || b.r < 3 || b.r > 20) return
-      if (b.faces.some((f) => f.win?.shop)) return
-      options.push([Math.hypot(b.x - home.x, b.z - home.z), b])
-    })
-    options.sort((p, q) => p[0] - q[0])
-    for (const [, b] of options.slice(0, 30)) {
-      const door = this.doorOf(b)
-      if (door && this.homeOk(door) && Math.hypot(door.x - home.x, door.z - home.z) > 4) return door
-    }
-    return null
+  // Your garage: a drive-in hall on a plot beside a road near home (see garageHall.js)
+  pickGarage(home, ok) {
+    return findSite(this, home, ok)
   }
 
-  setGarage(door) {
-    if (this.garageItem) this.garageItem.dead = true
-    if (!door) { this.garageItem = null; return }
-    this.garageItem = { type: 'garage', ...door, far: true }
-    this.doorRev = (this.doorRev || 0) + 1
-    this.grid.fill.insertBox(this.garageItem, door.x - 3, door.z - 3, door.x + 3, door.z + 3)
-    this.clearGarageDrive()
-  }
-
-  // A way out for the car: the compound wall (and its gate) between your garage's shutter and the
-  // street is opened up, as wide as the shutter, straight out to the road. Only that stretch:
-  // the rest of the wall stays. (Run again when more walls load nearby.)
-  clearGarageDrive() {
+  setGarage(site) {
+    const old = this.garageItem
+    if (old && site && Math.hypot(old.x - site.x, old.z - site.z) < 0.5) return // (where it already is)
+    if (old) old.dead = true
+    this.garageItem = site ? makeGarageItem(site) : null
     const g = this.garageItem
-    if (!g || g.dead) return
-    const HW = 1.9 // half the opening
-    // how far out the road starts
-    let reach = 4
-    while (reach < 20 && !this.isOnRoad(g.x + g.nx * reach, g.z + g.nz * reach, 0.2)) reach += 0.5
-    // garage frame: t out of the shutter, s along its face
-    const T = (x, z) => (x - g.x) * g.nx + (z - g.z) * g.nz
-    const S = (x, z) => (x - g.x) * g.ux + (z - g.z) * g.uz
-    let changed = false
-    this.grid.fill.query(g.x + g.nx * reach / 2, g.z + g.nz * reach / 2, reach / 2 + 8).forEach((o) => {
-      if (o.dead) return
-      if (o.type === 'gate') {
-        const t = T(o.x, o.z)
-        const w = (o.width || 3) / 2
-        if (t > 0.2 && t < reach + 0.5 && Math.abs(S(o.x, o.z)) < HW + w) { o.dead = true; changed = true }
-        return
-      }
-      if (o.type !== 'wall') return
-      const ta = T(o.ax, o.az)
-      const tb = T(o.bx, o.bz)
-      if (Math.max(ta, tb) < 0.2 || Math.min(ta, tb) > reach + 0.5) return
-      const sa = S(o.ax, o.az)
-      const sb = S(o.bx, o.bz)
-      if (Math.abs(ta - tb) < 0.6) {
-        // across the way out: keep what is either side of the opening
-        const lo = Math.min(sa, sb)
-        const hi = Math.max(sa, sb)
-        if (hi < -HW || lo > HW) return
-        o.dead = true
-        changed = true
-        const keep = (u0, u1) => {
-          if (u1 - u0 < 0.5) return
-          const at = (u) => {
-            const k = (u - sa) / ((sb - sa) || 1e-6) // along the wall from a to b
-            return { x: o.ax + (o.bx - o.ax) * k, z: o.az + (o.bz - o.az) * k }
-          }
-          const A = at(sa < sb ? u0 : u1)
-          const B = at(sa < sb ? u1 : u0)
-          const len = Math.hypot(B.x - A.x, B.z - A.z)
-          const piece = { ...o, ax: A.x, az: A.z, bx: B.x, bz: B.z, mx: (A.x + B.x) / 2, mz: (A.z + B.z) / 2, len, dead: false, garageCut: true }
-          this.grid.fill.insertBox(piece, Math.min(A.x, B.x) - 1, Math.min(A.z, B.z) - 1, Math.max(A.x, B.x) + 1, Math.max(A.z, B.z) + 1)
-        }
-        keep(lo, -HW)
-        keep(HW, hi)
-      } else if (Math.abs((sa + sb) / 2) < HW) {
-        // a wall running out across the opening itself (a side wall in the way): it goes
-        o.dead = true
-        changed = true
-      }
+    if (g) {
+      const c = hallPoint(g, 0, (g.edge - HALL.d) / 2)
+      this.grid.fill.insertBox(g, c.x - 24, c.z - 24, c.x + 24, c.z + 24)
+      clearLot(this, g)
+      // the kerb is open all along the forecourt
+      const at = hallPoint(g, 0, g.edge)
+      g.drives = [{ x: at.x, z: at.z, half: HALL.hw + HALL.flare, road: null }]
+    }
+    ;[old, g].forEach((o) => {
+      if (o) this.grid.road.query(o.x, o.z, 60).forEach((sg) => { sg.kerbGaps = undefined; sg.deco = undefined })
     })
-    if (changed) this.fillRev = (this.fillRev || 0) + 1
+    this.fillRev = (this.fillRev || 0) + 1
+    this.revision = (this.revision || 0) + 1
+  }
+
+  // keeps its ground clear as more of the street loads
+  clearGarage() {
+    const g = this.garageItem
+    if (g && clearLot(this, g)) this.fillRev = (this.fillRev || 0) + 1
   }
 
   inFuelArea(x, z, pad = 0) {
@@ -4342,6 +4290,8 @@ export class DrivingWorld {
       ring.forEach((p) => { mx += p.x / ring.length; mz += p.z / ring.length })
       if (this.inFuelArea(mx, mz, 1)) return // a petrol bunk's canopy, traced as a building
     }
+
+    if (this.garageItem && ringInLot(this.garageItem, ring)) return // your garage stands here
 
     let area2 = 0
     for (let i = 0; i < ring.length; i += 1) {
@@ -4564,6 +4514,7 @@ export class DrivingWorld {
   // 'grass' | 'sand' | 'leaves'.
   surfaceAt(x, z) {
     if (this.dragAt && this.dragAt(x, z, 0.4) > 0.05) return 'leaves'
+    if (inLot(this.garageItem, x, z)) return 'paving'
     let best = null
     this.grid.road.query(x, z, 14).forEach((seg) => {
       if (seg.v || seg.road.elevated) return
@@ -4716,19 +4667,19 @@ export class DrivingWorld {
   // bushes). Bushes don't stop you, they drag: the car slows, branches scrape.
   // Where a road segment has raised kerb stones (the same rule and junction trims the renderer
   // uses in segDetails): { t0, t1 } metres along the segment, or null. Cached on the segment.
-  // Breaks in a segment's kerbs (petrol bunk driveways): [{ t0, t1, side }], side +1 / -1 as
+  // Breaks in a segment's kerbs (petrol bunk driveways, your garage's forecourt): [{ t0, t1, side }], side +1 / -1 as
   // the lateral sign. Cached on the segment (placeFuelStations clears it).
   kerbGaps(seg) {
     if (seg.kerbGaps !== undefined) return seg.kerbGaps
     const gaps = []
-    if (this.fuelAreas?.length) {
-      this.fuelAreas.forEach((st) => {
-        st.drives?.forEach((dv) => {
-          if (dv.road !== seg.road) return
+    if (this.fuelAreas?.length || this.garageItem) {
+      ;[...(this.fuelAreas || []), this.garageItem].forEach((st) => {
+        st?.drives?.forEach((dv) => {
+          if (dv.road && dv.road !== seg.road) return
           const along = (dv.x - seg.ax) * seg.ux + (dv.z - seg.az) * seg.uz
           if (!(along >= -dv.half && along <= seg.len + dv.half)) return // (or a zero-length piece)
           const lateral = (dv.x - seg.ax) * seg.uz - (dv.z - seg.az) * seg.ux
-          if (Math.abs(lateral) > seg.road.half + 12) return
+          if (Math.abs(lateral) > seg.road.half + (dv.road ? 12 : 2)) return
           gaps.push({ t0: along - dv.half, t1: along + dv.half, side: lateral >= 0 ? 1 : -1 })
         })
       })
@@ -4802,6 +4753,7 @@ export class DrivingWorld {
     if (thin) this.grid.lamp.query(x, z, r + 1).forEach(post)
     this.grid.fill.query(x, z, r + 2).forEach((item) => {
       if (hit) return
+      if (item.type === 'garage') { if (hallBlocks(item, x, z, y, r)) hit = true; return }
       if (thin && item.type === 'pole') post({ x: item.x, z: item.z, y: 0 })
       if (item.type !== 'wall' || y > (item.h || 2) + 0.3) return
       const along = clamp((x - item.ax) * item.ux + (z - item.az) * item.uz, 0, item.len)
@@ -4932,6 +4884,7 @@ export class DrivingWorld {
         if (item.type === 'bench') { pushFromBox(item.x, item.z, item.ux, item.uz, 0.9, 0.3); return }
         if (item.type === 'billboard') { pushFromPoint(item.x + item.ux * 2.4, item.z + item.uz * 2.4, r + 0.1); pushFromPoint(item.x - item.ux * 2.4, item.z - item.uz * 2.4, r + 0.1); return }
         if (item.type === 'fuelIsland') { pushFromBox(item.x, item.z, item.ux, item.uz, 3.2, 0.7); return }
+        if (item.type === 'garage') { hallSolids(item, px, pz, r, (bx, bz, hu, hn) => pushFromBox(bx, bz, item.ux, item.uz, hu, hn)); return }
         if (item.type === 'fuelTotem') { pushFromBox(item.x, item.z, item.ux, item.uz, 0.75, 0.22); return }
         // (rubbish is soft: you drive or walk straight through it, no knock and no damage)
         if (item.type === 'heap') { if (item.kind !== 'garbage') pushFromPoint(item.x, item.z, r + Math.min(item.r || 0.8, 1.2) * 0.6); return }

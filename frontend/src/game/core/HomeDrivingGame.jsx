@@ -7,12 +7,12 @@ import {
 import { DrivingWorld } from './HomeDrivingWorld'
 import { headTurnRate, tiltSteering } from './driveTilt'
 import { DriveAudio } from './driveAudio'
-import { COCKPIT_LCD, drawHeld, drawInterior, drawRoomOverlay, drawScene, resetRenderCaches } from './HomeDrivingRender'
+import { COCKPIT_LCD, drawHeld, drawInterior, drawScene, resetRenderCaches } from './HomeDrivingRender'
 import { GroundLayer } from '../render3d/GroundLayer'
-import { Garage3D } from '../render3d/Garage3D'
 import WardrobePreview from './WardrobePreview'
-import { heldState, holdShape, interiorSpot, makeInterior, stepGarageDrive, stepInterior } from './driveInterior'
-import { doorDepth, doorNear, doorState, stepDoors, toggleDoor } from './driveDoors'
+import { heldState, holdShape, interiorSpot, makeInterior, stepInterior } from './driveInterior'
+import { doorNear, doorState, stepDoors, toggleDoor } from './driveDoors'
+import { bayPose, inHall, stepShutters, vehicleBeside } from './garageHall'
 import { Traffic } from './HomeDrivingTraffic'
 import { followAccount, signInWithEmail, signInWithGoogle, signOutAccount, watchAccount } from './driveAccount'
 import { CREDITS, SKINS, VEHICLES, loadGarage, saveGarage, seatOf } from './driveGarage'
@@ -491,7 +491,6 @@ function initialHours() {
 function HomeDrivingGame() {
   const canvasRef = useRef(null)
   const canvas3dRef = useRef(null) // the WebGL ground layer, behind the 2D canvas
-  const garage3dRef = useRef(null) // your garage in 3D (drawn on the WebGL canvas while you're in it)
   const ground3dRef = useRef(null)
   const carRef = useRef(createCar())
   const keysRef = useRef(new Set())
@@ -712,7 +711,7 @@ function HomeDrivingGame() {
         worldRef.current = world
         trafficRef.current = traffic
         carRef.current = createCar(world.spawn)
-        if (import.meta.env.DEV) window.__drive = { world, traffic, carRef, keysRef, clockRef, storyRef, econRef, footRef, guideRef, econUiRef, ground3dRef, camRef, perfRef, audioRef, gearRef, garageRef, interiorRef, garage3dRef }
+        if (import.meta.env.DEV) window.__drive = { world, traffic, carRef, keysRef, clockRef, storyRef, econRef, footRef, guideRef, econUiRef, ground3dRef, camRef, perfRef, audioRef, gearRef, garageRef, interiorRef }
         gearRef.current = 'F'
         setGear('F')
         setWorldState({ status: 'ready', error: '' })
@@ -956,13 +955,13 @@ function HomeDrivingGame() {
     const g = world?.garageItem
     if (!g) { pushToast({ kind: 'warn', text: 'Your garage shows up once your home has been found - drive a little first.' }); return }
     const player = footRef.current.on ? footRef.current.walker : carRef.current
-    const to = { x: g.x + g.nx * 5, z: g.z + g.nz * 5 }
+    const to = { x: g.x + g.nx * 8, z: g.z + g.nz * 8 }
     const route = findRoute(world, player.x, player.z, to.x, to.z)
     if (!route) { pushToast({ kind: 'warn', text: 'No road through the open hexagons reaches your garage from here.' }); return }
     const ll = world.toLatLon(to.x, to.z)
     routeRef.current = { route, dest: { ...to, lat: ll.lat, lon: ll.lon, name: 'Your garage' }, hint: 0, rerouteAt: performance.now(), shown: '' }
     drawRoute(route)
-    pushToast({ kind: 'info', text: 'Directions to your garage are on: follow the green line. Walk in and press Q by a vehicle to drive it.' })
+    pushToast({ kind: 'info', text: 'Directions to your garage are on: follow the green line and drive straight in. To swap vehicles, get out beside another one and press Q.' })
   }
 
   // "Start directions" to the pin: the shortest drive along the game's roads from where you are.
@@ -1068,7 +1067,7 @@ function HomeDrivingGame() {
         active.traffic = traffic
         worldRef.current = active
         trafficRef.current = traffic
-        if (import.meta.env.DEV) window.__drive = { world: active, traffic, carRef, keysRef, clockRef, storyRef, econRef, footRef, guideRef, econUiRef, ground3dRef, camRef, perfRef, audioRef, gearRef, garageRef, interiorRef, garage3dRef }
+        if (import.meta.env.DEV) window.__drive = { world: active, traffic, carRef, keysRef, clockRef, storyRef, econRef, footRef, guideRef, econUiRef, ground3dRef, camRef, perfRef, audioRef, gearRef, garageRef, interiorRef }
       }
       if (footRef.current.on) leaveFoot()
       guideRef.current.finish()
@@ -1253,8 +1252,6 @@ function HomeDrivingGame() {
     resizeRef.current?.()
     return () => {
       ground3dRef.current = null
-      garage3dRef.current?.dispose()
-      garage3dRef.current = null
       layer?.dispose()
       // Leaving /game: give the GPU memory back now, not whenever the canvas is collected
       // (browsers also cap how many live WebGL contexts a page holds, so going in and out of the
@@ -1343,28 +1340,16 @@ function HomeDrivingGame() {
           // indoors: walls and furniture, tile or stone underfoot, out through the door
           car.clock += dt
           const busy = ins.held || ins.passing
-          if (ins.drive) {
-            // driving a vehicle out of your garage
-            const res = stepGarageDrive(ins.drive, ins.room, keysRef.current, dt)
-            const dr = ins.door
-            if (dr && dr.open !== dr.want) dr.open = dr.want > dr.open ? Math.min(1, dr.open + 0.8 * dt) : Math.max(0, dr.open - 0.8 * dt)
-            if (res === 'exit') {
-              if (!dr || dr.open > 0.85) driveOutOfGarage()
-              else { ins.drive.z = Math.max(ins.drive.z, 0.4 + (ins.drive.len || 4) / 2); ins.drive.v = 0; audioRef.current?.crash(0.25) } // (into the shutter)
-            }
-            else if (res) audioRef.current?.crash(Math.min(0.4, res / 8))
-          } else {
-            applyPhoneTurn(ins.walker, busy)
-            const out = stepInterior(ins.walker, ins.room, busy ? new Set() : keysRef.current, dt)
-            if (ins.walker.stepped) audioRef.current?.footstep(false, Math.floor(ins.walker.phase / Math.PI) % 2, ins.room.floor === 'stone' ? 'paving' : 'tile')
-            // the door inside: swinging, and shut it bars the way out
-            const dr = ins.door
-            if (dr && dr.open !== dr.want) dr.open = dr.want > dr.open ? Math.min(1, dr.open + 1.4 * dt) : Math.max(0, dr.open - 1.4 * dt)
-            if (out === 'exit') {
-              if (!dr || dr.open > 0.85) leavePlace()
-              else { ins.walker.z = 0.3; ins.walker.v = 0 }
-            } else if (dr && dr.open < 0.85 && ins.walker.z < 0.3 && Math.abs(ins.walker.x) < ins.room.door / 2) ins.walker.z = 0.3
-          }
+          applyPhoneTurn(ins.walker, busy)
+          const out = stepInterior(ins.walker, ins.room, busy ? new Set() : keysRef.current, dt)
+          if (ins.walker.stepped) audioRef.current?.footstep(false, Math.floor(ins.walker.phase / Math.PI) % 2, ins.room.floor === 'stone' ? 'paving' : 'tile')
+          // the door inside: swinging, and shut it bars the way out
+          const dr = ins.door
+          if (dr && dr.open !== dr.want) dr.open = dr.want > dr.open ? Math.min(1, dr.open + 1.4 * dt) : Math.max(0, dr.open - 1.4 * dt)
+          if (out === 'exit') {
+            if (!dr || dr.open > 0.85) leavePlace()
+            else { ins.walker.z = 0.3; ins.walker.v = 0 }
+          } else if (dr && dr.open < 0.85 && ins.walker.z < 0.3 && Math.abs(ins.walker.x) < ins.room.door / 2) ins.walker.z = 0.3
           stepHeld(ins, now / 1000)
         } else if (loaded && foot.on) {
           car.clock += dt
@@ -1412,6 +1397,12 @@ function HomeDrivingGame() {
         }
         stepWreck(dt)
         stepDoors(world, dt)
+        if (world.garageItem) {
+          // your garage: the vehicle you have out isn't in its bay; the shutters see you coming
+          world.garageItem.current = garageRef.current.vehicle
+          const moved = stepShutters(world.garageItem, foot.on ? [foot.walker, car] : [car], dt)
+          if (moved !== null) audioRef.current?.door('garage', moved)
+        }
         const econ = econRef.current
         if (econ && loaded && !panelRef.current) {
           // one real second is one game minute
@@ -1445,6 +1436,8 @@ function HomeDrivingGame() {
             ui.homeCheck = now
             const h = econ.state.home
             if (world.hasTile(h.x, h.z) && !world.homeOk(h)) { econ.state.home = null; placeHome() }
+            // no plot for the garage found yet: again once more of the streets are in
+            else if (!world.garageItem && (ui.garageTries || 0) < 16) { if (ui.garageTries >= 12) ui.garageTries += 1; placeHome() }
           }
         }
         // the minimap follows at 4 Hz (each pan makes Leaflet re-clip every hexagon on it)
@@ -1704,41 +1697,10 @@ function HomeDrivingGame() {
           ins.outsideReady = true
         }
         const extras = {
-          hours: clock.hours, menu: ins.menu, passing, current: VEHICLES.find((v) => v.id === garageRef.current.vehicle)?.label,
+          hours: clock.hours, menu: ins.menu, passing,
           door: ins.door, doorKind: ins.doorKind, outside: ins.outsideReady ? ins.outside : null,
         }
-        const gl = ground3dRef.current
-        if (ins.room.kind === 'garage' && gl?.ok) {
-          // your garage: the room and the real vehicles in WebGL, the name tags over them
-          garage3dRef.current ||= new Garage3D(gl.renderer)
-          const g3 = garage3dRef.current
-          g3.setRoom(ins.room)
-          g3.setDrive(ins.drive || null)
-          let view = w
-          let venv = ienv
-          if (ins.drive) {
-            // driving out: a camera following behind the car, held inside the walls
-            const dv = ins.drive
-            const back = dv.len / 2 + 4.2
-            const r = ins.room
-            const cx = dv.x + Math.sin(dv.heading) * back
-            const cz = dv.z - Math.cos(dv.heading) * back
-            const inDoor = Math.abs(cx) < r.door / 2 - 0.4
-            view = { x: clamp(cx, -r.w / 2 + 0.4, r.w / 2 - 0.4), z: clamp(cz, inDoor ? -6 : 0.4, r.d - 0.4), heading: dv.heading, eye: 2.6 }
-            venv = { yaw: look.yaw, pitch: look.pitch - 0.2, heave: 0, shakeY: 0, shakeYaw: 0 }
-          }
-          g3.setDoor(ins.door?.open ?? 1, ins.outsideReady ? ins.outside : null)
-          g3.render(view, venv, width, height, gl.pixel, gl.pixelScale || 1)
-          ctx.save()
-          ctx.setTransform(1, 0, 0, 1, 0, 0)
-          ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-          ctx.restore()
-          if (!ins.drive) drawRoomOverlay(ctx, width, height, ins.room, w, ienv, extras)
-          ins.gl = true
-        } else {
-          drawInterior(ctx, width, height, ins.room, w, now, ienv, extras)
-          ins.gl = false
-        }
+        drawInterior(ctx, width, height, ins.room, w, now, ienv, extras)
         if (ins.held && st) drawHeld(ctx, width, height, ins.held, st)
         hideCockpit = true
       } else {
@@ -1758,14 +1720,13 @@ function HomeDrivingGame() {
         perf.paint2d += t3d - t2d
         // the ground under it, through the same camera (if WebGL drops out, the 2D canvas paints
         // the ground itself from the next frame on)
-        if (ground?.doors) ground.doors.carGaraged = Boolean(car.garaged) // (your towed car stands where the garage's own would)
         if (env.under3d) ground.render(world, env.cam, env.roll, env.light, env.drawRange, traffic)
         perf.submit3d += performance.now() - t3d
         if (self) { const i = traffic.vehicles.lastIndexOf(self); if (i >= 0) traffic.vehicles.splice(i, 1) }
       }
       const canvas3d = canvas3dRef.current
       if (canvas3d) {
-        const show = Boolean((!ins || ins.gl) && ground3dRef.current?.ok)
+        const show = Boolean(!ins && ground3dRef.current?.ok)
         if (canvas3d.style.visibility !== (show ? 'visible' : 'hidden')) canvas3d.style.visibility = show ? 'visible' : 'hidden'
       }
 
@@ -1852,22 +1813,13 @@ function HomeDrivingGame() {
       const g = worldRef.current?.garageItem
       car.speed = 0
       car.y = 0
-      if (g && footRef.current.on) {
-        // in your garage, off the street: walk in and drive it (or another one) out
-        car.garaged = true
-        // in the middle of the garage, however deep the building is
-        const gd = doorNear(worldRef.current, g.x + g.nx, g.z + g.nz, 3)
-        const deep = gd ? clamp(doorDepth(gd, 6) - 2.6, 2.4, 4) : 3.5
-        car.x = g.x - g.nx * deep
-        car.z = g.z - g.nz * deep
-        car.heading = Math.atan2(g.nx, -g.nz)
-        trafficRef.current?.park(car) // (seen through the open shutter)
-      } else if (g) {
-        car.x = g.x + g.nx * 5
-        car.z = g.z + g.nz * 5
-        car.heading = Math.atan2(-g.nx, g.nz)
-      } else if (footRef.current.on) trafficRef.current?.park(car)
-      pushToast({ kind: 'info', text: `A tow truck took the wreck to ${g ? 'your garage' : 'a workshop'}: repaired for ${cost.toLocaleString()} Gold.${g ? ' It is parked inside your garage - walk in through the door and drive it out (press the Garage button for directions).' : ''}` })
+      if (g) {
+        // back in its own bay in your garage
+        Object.assign(car, bayPose(g, garageRef.current.vehicle))
+        car.steeringAngle = 0
+      }
+      if (footRef.current.on) trafficRef.current?.park(car)
+      pushToast({ kind: 'info', text: `A tow truck took the wreck to ${g ? 'your garage' : 'a workshop'}: repaired for ${cost.toLocaleString()} Gold.${g ? ' It is parked in its bay there (press the Garage button for directions).' : ''}` })
       if (ground) ground.wreckState = null
       return
     }
@@ -1882,7 +1834,6 @@ function HomeDrivingGame() {
     if (!worldRef.current || !traffic) return
     if (foot.on) {
       const w = foot.walker
-      if (car.garaged) { pushToast({ kind: 'info', text: 'Your car is inside your garage - walk in through the garage door and drive it out.' }); return }
       if (Math.hypot(w.x - car.x, w.z - car.z) > 3.4) return
       if (car.wreck) { pushToast({ kind: 'warn', text: car.wreck.blown ? 'Your car is a burnt-out wreck. A tow truck is on its way.' : 'Stay clear - the car is about to blow!' }); return }
       leaveFoot()
@@ -1996,16 +1947,12 @@ function HomeDrivingGame() {
     const ins = interiorRef.current
     if (ins) {
       // indoors: the counter, your bed, the way out
-      const spot = ins.held || ins.passing || ins.drive ? null : interiorSpot(ins.walker, ins.room)
+      const spot = ins.held || ins.passing ? null : interiorSpot(ins.walker, ins.room)
       const kp = ins.room.keeper
       if (kp) kp.explain = approach(kp.explain || 0, chat?.ped === kp ? 1 : 0, dt * 3)
-      const carHere = spot?.startsWith('car:') ? VEHICLES.find((v) => `car:${v.id}` === spot) : null
       const text = spot === 'serve' ? `Press T to talk to the ${kp?.role.toLowerCase() || 'shopkeeper'}`
         : spot === 'bed' ? 'Press Q to sleep'
           : spot === 'wardrobe' ? (account ? 'Press Q to open your wardrobe' : 'Press Q to sign in and open your wardrobe')
-            : ins.drive ? (ins.door && ins.door.want < 0.5 ? 'Press O to raise the shutter' : 'Drive out through the shutter (O lowers it)')
-            : carHere ? (garageRef.current.vehicle === carHere.id ? `The ${carHere.label}: your vehicle now - press Q to drive it out`
-              : account || carHere.builtIn ? `Press Q to get in the ${carHere.label} and drive it out` : `Press Q to sign in and drive the ${carHere.label}`)
               : spot === 'door' ? (ins.door && ins.door.want < 0.5 ? 'Press O to open the door' : 'Walk out through the door to leave (O closes it)') : ''
       econUiRef.current.action = null
       promptRef.current.near = null
@@ -2055,7 +2002,8 @@ function HomeDrivingGame() {
       let near = null
       if (foot.on) {
         const w = foot.walker
-        if (!car.garaged && Math.hypot(w.x - car.x, w.z - car.z) < 3.4) text = 'Press E to get back in the car'
+        const toCar = Math.hypot(w.x - car.x, w.z - car.z)
+        if (toCar < 3.4) text = 'Press E to get back in the car'
         if (!chatRef.current && traffic) {
           let best = 2.8
           traffic.peds.forEach((p) => {
@@ -2068,21 +2016,24 @@ function HomeDrivingGame() {
         let action = null
         if (!near) {
           const home = world.homeItem
-          const garageDoor = world.garageItem
+          // in your garage: the vehicle you are standing by
+          const garageHere = world.garageItem
+          const beside = garageHere && inHall(garageHere, w.x, w.z) ? vehicleBeside(garageHere, w.x, w.z) : null
           if (home && Math.hypot(w.x - home.x, w.z - home.z) < 2.6) action = { type: 'home' }
-          else if (garageDoor && Math.hypot(w.x - garageDoor.x, w.z - garageDoor.z) < 3.2) action = { type: 'garage' }
+          else if (beside && (toCar > 3.4 || beside.d < toCar - 1.2)) action = { type: 'vehicle', id: beside.id, label: beside.label }
           else {
             const shop = world.shopNear(w.x, w.z)
             if (shop) action = { type: 'shop', shop }
           }
           // the door in front of you: shut, Q opens it first; any door at all, O opens or shuts it
-          const door = doorNear(world, w.x, w.z, 3.2)
+          const door = action?.type === 'vehicle' ? null : doorNear(world, w.x, w.z, 3.2)
           const shut = door && doorState(world, door).want < 0.5
-          const what = door ? (door.kind === 'shop' || door.kind === 'garage' ? 'shutter' : 'door') : ''
+          const what = door ? (door.kind === 'shop' ? 'shutter' : 'door') : ''
           if (action) {
             action.door = door
             text = shut ? `Press Q to open the ${what}`
-              : action.type === 'home' ? 'Press Q to go into your home' : action.type === 'garage' ? 'Press Q to go into your garage' : `Press Q to enter the ${action.shop.name}`
+              : action.type === 'home' ? 'Press Q to go into your home' : action.type === 'vehicle' ? (account || VEHICLES.find((v) => v.id === action.id)?.builtIn ? `Press Q to drive the ${action.label}` : `Press Q to sign in and drive the ${action.label}`)
+                  : `Press Q to enter the ${action.shop.name}`
           } else if (door && !text) text = `Press O to ${shut ? 'open' : 'close'} the ${what}`
         }
         econUiRef.current.action = action
@@ -2279,8 +2230,17 @@ function HomeDrivingGame() {
       const { lat, lon } = world.toLatLon(home.x, home.z)
       homeMarkerRef.current = L.marker([lat, lon], { icon: L.divIcon({ className: 'ellar-home-pin', html: '<span>⌂</span>', iconSize: [18, 18] }), interactive: false }).addTo(map)
     }
-    // your garage, a few doors from home
-    world.setGarage(world.pickGarage(home))
+    // your garage, on a plot near home
+    const me = carRef.current
+    // (looked for once the streets around home are in, so it is always the same plot)
+    const ui = econUiRef.current
+    const ring = home ? [[0, 0], [170, 0], [-170, 0], [0, 170], [0, -170]].every(([x, z]) => world.hasTile(home.x + x, home.z + z)) : false
+    if (home && !ring && !world.garageItem && (ui.garageTries || 0) < 12) ui.garageTries = (ui.garageTries || 0) + 1
+    else world.setGarage(world.pickGarage(home, (g) => {
+      const route = findRoute(world, me.x, me.z, g.x + g.nx * 8, g.z + g.nz * 8)
+      const end = route?.pts[route.pts.length - 1]
+      return Boolean(end) && Math.hypot(end.x - g.x, end.z - g.z) < 40
+    }))
     garageMarkerRef.current?.remove()
     garageMarkerRef.current = null
     if (world.garageItem && map) {
@@ -2295,7 +2255,7 @@ function HomeDrivingGame() {
     // indoors, Q by the bed sleeps (there is no street action in there)
     const ins = interiorRef.current
     if (ins) {
-      const spot = running && !ins.held && !ins.passing && !ins.drive ? interiorSpot(ins.walker, ins.room) : null
+      const spot = running && !ins.held && !ins.passing ? interiorSpot(ins.walker, ins.room) : null
       if (spot === 'door') {
         toggleNearDoor()
       } else if (spot === 'bed') {
@@ -2305,21 +2265,6 @@ function HomeDrivingGame() {
         keysRef.current.clear()
         setAccountError('')
         setAccountPanel(account ? 'wardrobe' : 'signin')
-      } else if (spot?.startsWith('car:')) {
-        keysRef.current.clear()
-        const v = VEHICLES.find((x) => `car:${x.id}` === spot)
-        if (!v) return
-        // the standard car is everyone's; the rest of the garage needs an account
-        if (!account && !v.builtIn) { setAccountError(''); setAccountPanel('signin'); return }
-        pickGarage({ vehicle: v.id })
-        const bay = ins.room.cars.find((c) => c.id === v.id)
-        if (ins.gl && bay) {
-          // in you get: drive it out through the shutter
-          ins.drive = { id: v.id, x: bay.cx, z: bay.cz, heading: bay.heading, v: 0, steer: 0, len: bay.len, hw: bay.hw }
-          lookRef.current.yaw = 0
-          lookRef.current.pitch = 0
-          pushToast({ kind: 'info', text: `In the ${v.label}: W to drive, S to reverse, A / D to steer - out through the shutter.` })
-        } else pushToast({ kind: 'info', text: `You're driving the ${v.label} now. It's waiting outside.` })
       }
       return
     }
@@ -2336,7 +2281,7 @@ function HomeDrivingGame() {
       if (kind === 'food' || kind === 'care') enterPlace(action.shop)
       else setShopPanel({ ...action.shop, menu: menuFor(action.shop.name), message: '' })
     } else if (action.type === 'home') enterPlace('home')
-    else if (action.type === 'garage') enterPlace('garage')
+    else if (action.type === 'vehicle') takeVehicle(action.id)
   }
 
   // O (or Q at a shut door): opens or shuts the door in front of you - out on the street, or the
@@ -2344,8 +2289,7 @@ function HomeDrivingGame() {
   const toggleNearDoor = () => {
     const ins = interiorRef.current
     if (ins) {
-      // (in a vehicle in your garage, O works the shutter from the seat)
-      if (!ins.door || (!ins.drive && interiorSpot(ins.walker, ins.room) !== 'door')) return
+      if (!ins.door || interiorSpot(ins.walker, ins.room) !== 'door') return
       ins.door.want = ins.door.want > 0.5 ? 0 : 1
       if (ins.worldDoor && worldRef.current) doorState(worldRef.current, ins.worldDoor).want = ins.door.want
       audioRef.current?.door(ins.doorKind, ins.door.want > 0.5)
@@ -2365,7 +2309,7 @@ function HomeDrivingGame() {
     const foot = footRef.current
     if (!foot.on) return
     const w = foot.walker
-    const home = place === 'home' || place === 'garage' // your own places: no shopkeeper, no menu
+    const home = place === 'home' // your own place: no shopkeeper, no menu
     const name = home ? place : place.name
     const room = makeInterior(name, home ? place : String(place.id))
     if (room.keeper) room.keeper.role = room.kind === 'restaurant' ? 'Cashier' : 'Shopkeeper'
@@ -2373,7 +2317,7 @@ function HomeDrivingGame() {
       room, place, walker: { x: 0, z: 0.7, heading: 0, v: 0, phase: 0 }, entry: { x: w.x, z: w.z, heading: w.heading },
       held: null, passing: null, menu: home ? [] : (menuFor(name)?.items || []).map((i) => `${i.name} · ${i.price}`),
       // the way you came in: open (O shuts it); what you see out of it, refreshed while open
-      door: { open: 1, want: 1 }, doorKind: place === 'home' ? 'home' : place === 'garage' ? 'garage' : 'shop',
+      door: { open: 1, want: 1 }, doorKind: home ? 'home' : 'shop',
       outside: null, outsideAt: 0,
       // the street door you came in by (its state follows yours from inside)
       worldDoor: worldRef.current ? doorNear(worldRef.current, w.x, w.z, 3.6) : null,
@@ -2381,41 +2325,29 @@ function HomeDrivingGame() {
     keysRef.current.clear()
     lookRef.current.yaw = 0
     lookRef.current.pitch = 0
-    setInside({ name: place === 'home' ? 'Home' : place === 'garage' ? 'Garage' : name })
+    setInside({ name: home ? 'Home' : name })
     audioRef.current?.footstep(false, 0, 'tile')
   }
-  // Through the garage shutter in the vehicle you picked: out on the street in front of your garage,
-  // still rolling, in the vehicle (it replaces the car you left parked).
-  const driveOutOfGarage = () => {
-    const ins = interiorRef.current
-    if (!ins?.drive) return
-    const dv = ins.drive
+  // In your garage, beside one of the vehicles: you get in and it is the one you drive from now on.
+  // The one you came in goes back to its own bay.
+  const takeVehicle = (id) => {
+    const g = worldRef.current?.garageItem
+    const v = VEHICLES.find((o) => o.id === id)
     const car = carRef.current
-    const out = ins.entry.heading + Math.PI // facing away from the door
-    const ofx = -Math.sin(out)
-    const ofz = Math.cos(out)
-    // across the door: room +x is on your right as you face in
-    const rx = Math.cos(ins.entry.heading)
-    const rz = Math.sin(ins.entry.heading)
-    car.x = ins.entry.x + ofx * 2.4 + rx * clamp(dv.x, -1.5, 1.5)
-    car.z = ins.entry.z + ofz * 2.4 + rz * clamp(dv.x, -1.5, 1.5)
-    car.y = 0
-    car.heading = out + (dv.heading - Math.PI)
-    car.speed = Math.max(0, dv.v) * 3.6
-    car.steeringAngle = 0
-    car.garaged = false
-    garage3dRef.current?.setDrive(null)
-    footRef.current.on = false
-    footRef.current.walker = null
-    trafficRef.current?.unpark()
-    setOnFoot(false)
-    interiorRef.current = null
-    setShopPanel(null)
-    setInside(null)
+    if (!g || !v || !footRef.current.on) return
+    // the standard car is everyone's; the rest of the garage needs an account
+    if (!account && !v.builtIn) { setAccountError(''); setAccountPanel('signin'); return }
+    if (car.wreck) { pushToast({ kind: 'warn', text: 'Your car is a wreck. Wait for the tow truck to bring it in first.' }); return }
+    pickGarage({ vehicle: id })
+    g.current = id
+    leaveFoot()
+    Object.assign(car, bayPose(g, id), { y: 0, speed: 0, steeringAngle: 0 })
     camRef.current.rig.init = false
+    lookRef.current.yaw = 0
+    lookRef.current.pitch = 0
     gearRef.current = 'F'
     setGear('F')
-    pushToast({ kind: 'info', text: `Out on the road in the ${VEHICLES.find((v) => v.id === dv.id)?.label || 'car'}.` })
+    pushToast({ kind: 'info', text: `You're in the ${v.label}. Pull out into the aisle and drive out.` })
   }
   // ...and back out onto the street, facing away from the door.
   const leavePlace = () => {
@@ -2696,6 +2628,7 @@ function HomeDrivingGame() {
       return
     }
     saveGarage(account.uid, next)
+    garageRef.current = next
     setGarage(next)
   }
   const cycleCamera = () => {
@@ -2903,7 +2836,7 @@ function HomeDrivingGame() {
               ) : (
                 <>
                   <h3>{account ? `${account.name}'s garage` : 'Garage'}</h3>
-                  <p>Directions to your garage are on: follow the green line (the orange marker is over its shutter). Your vehicles are parked inside: walk in and press Q next to the one you want to drive. Your clothes are in the wardrobe at home.</p>
+                  <p>Directions to your garage are on: follow the green line (the orange marker is over it). Drive straight in - the shutters open by themselves. Your vehicles are parked inside: get out next to the one you want and press Q to drive it. Your clothes are in the wardrobe at home.</p>
                   <p className="drive-account-note">Now driving: {VEHICLES.find((v) => v.id === garage.vehicle)?.label || 'Standard car'}</p>
                   <button type="button" className="drive-account-google" onClick={() => { directionsToGarage(); setAccountPanel(null) }}>Directions to the garage</button>
                 </>

@@ -4,7 +4,6 @@
 //     (or tables, at an eatery), a counter, a tube light
 //   - houses and your home: a hinged door that swings in; behind it a hallway - a picture on the
 //     wall, a calendar, a shoe rack, a chair
-//   - your garage: a wide shutter; behind it a concrete garage with a car in it
 // Rooms are lit by their own light (unshaded colours, a little dimmer by day when seen from the
 // sunny street, bright at night). The building's wall has the hole cut in it (StructureLayer).
 //
@@ -16,7 +15,7 @@ import { roomKind } from '../core/driveInterior'
 import { shutterTexture } from './textures3d'
 
 const REACH = 70 // metres: doors this near the camera are built
-const lin = (rgb, k = 1) => new THREE.Color().setRGB(
+export const lin = (rgb, k = 1) => new THREE.Color().setRGB(
   Math.min(1, (rgb[0] / 255) * k), Math.min(1, (rgb[1] / 255) * k), Math.min(1, (rgb[2] / 255) * k), THREE.SRGBColorSpace,
 )
 const WALLS = [[236, 226, 196], [214, 232, 222], [242, 222, 214], [226, 228, 236], [246, 238, 210], [210, 226, 240]]
@@ -34,7 +33,7 @@ function rng(seed) {
 }
 
 // Coloured boxes in door space, merged into one geometry (vertex colours).
-class Boxes {
+export class Boxes {
   constructor() { this.pos = []; this.col = [] }
   quad(a, b, c, d, color) {
     ;[a, b, c, a, c, d].forEach((p) => { this.pos.push(p[0], p[1], p[2]); this.col.push(color.r, color.g, color.b) })
@@ -57,25 +56,24 @@ class Boxes {
   }
 }
 
-// The room behind an opening, in door space. (car: where a garage's car goes - its own Boxes,
-// hidden while your real car is parked in there)
-function buildRoom(door, car = null) {
+// The room behind an opening, in door space.
+function buildRoom(door) {
   const b = new Boxes()
   const W = door.u1 - door.u0
   const kind = door.kind === 'shop' ? roomKind(door.unit.name) : door.kind
   const rnd = rng(hash(door.id))
-  const wide = door.kind === 'shop' ? 0 : door.kind === 'garage' ? 0.6 : 0.7 // the room runs past the opening's sides
+  const wide = door.kind === 'shop' ? 0 : 0.7 // the room runs past the opening's sides
   const x0 = -W / 2 - wide
   const x1 = W / 2 + wide
   const y0 = door.y0
   const H = door.y1 - door.y0
   const y1 = door.y1 + (door.kind === 'shop' ? 0.3 : 0.5)
-  const want = door.kind === 'garage' ? 6 : door.kind === 'shop' ? (door.unit.size ? 5 : 3.6) : 2.8
+  const want = door.kind === 'shop' ? (door.unit.size ? 5 : 3.6) : 2.8
   const D = depthBehind(door, want)
   const z0 = -D
   const z1 = -0.03
-  const wall = door.kind === 'garage' ? [176, 176, 170] : WALLS[Math.floor(rnd() * WALLS.length)]
-  const floor = door.kind === 'garage' ? [132, 130, 124] : kind === 'home' || kind === 'house' ? [196, 168, 140] : [214, 210, 200]
+  const wall = WALLS[Math.floor(rnd() * WALLS.length)]
+  const floor = kind === 'home' || kind === 'house' ? [196, 168, 140] : [214, 210, 200]
   // the shell: floor, ceiling, back wall, side walls
   b.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], lin(floor, 0.9))
   b.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], lin(wall, 0.72))
@@ -87,7 +85,7 @@ function buildRoom(door, car = null) {
   for (let x = x0; x < x1 - 1e-3; x += t) {
     for (let z = z0; z < z1 - 1e-3; z += t) {
       if ((Math.round((x - x0) / t) + Math.round((z - z0) / t)) % 2) continue
-      b.quad([x, y0 + 0.004, z], [Math.min(x1, x + t), y0 + 0.004, z], [Math.min(x1, x + t), y0 + 0.004, Math.min(z1, z + t)], [x, y0 + 0.004, Math.min(z1, z + t)], lin(floor, door.kind === 'garage' ? 0.86 : 0.8))
+      b.quad([x, y0 + 0.004, z], [Math.min(x1, x + t), y0 + 0.004, z], [Math.min(x1, x + t), y0 + 0.004, Math.min(z1, z + t)], [x, y0 + 0.004, Math.min(z1, z + t)], lin(floor, 0.8))
     }
   }
   // skirting and the tube light
@@ -136,18 +134,6 @@ function buildRoom(door, car = null) {
     b.box(x0 + 0.05, x0 + 0.05 + cw, y0 + 0.95, y0 + 0.99, z1 - 1.07, z1 - 0.53, [200, 220, 226])
     // sweet jars / a weighing scale on the counter
     for (let i = 0; i < 3; i += 1) b.box(x0 + 0.15 + i * 0.32, x0 + 0.35 + i * 0.32, y0 + 0.99, y0 + 1.25, z1 - 0.95, z1 - 0.7, GOODS[(i * 3 + 1) % GOODS.length], 1.05)
-  } else if (kind === 'garage') {
-    // a car parked inside, a tool board, a few cans
-    const cl = Math.min(4.2, D - 1)
-    const cz = z0 + 0.5 + cl / 2
-    const cw = Math.min(1.75, W - 0.4) / 2
-    const paint = GOODS[Math.floor(rnd() * 4)]
-    const c = car || b
-    c.box(-cw, cw, y0 + 0.3, y0 + 0.95, cz - cl / 2, cz + cl / 2, paint)
-    c.box(-cw + 0.12, cw - 0.12, y0 + 0.95, y0 + 1.45, cz - cl / 2 + 0.9, cz + cl / 2 - 1.1, [60, 76, 90])
-    ;[-1, 1].forEach((s) => [-1, 1].forEach((f) => c.box(s * cw - 0.12, s * cw + 0.12, y0, y0 + 0.6, cz + f * (cl / 2 - 0.75) - 0.3, cz + f * (cl / 2 - 0.75) + 0.3, [24, 24, 26])))
-    b.box(x0 + 0.01, x0 + 0.04, y0 + 1.0, y0 + 2.0, z0 + 0.6, z0 + 2.2, [150, 120, 80])
-    for (let i = 0; i < 3; i += 1) b.box(x1 - 0.45, x1 - 0.15, y0, y0 + 0.35, z0 + 0.4 + i * 0.4, z0 + 0.7 + i * 0.4, [200, 40 + i * 50, 30])
   } else {
     // a hallway: a framed picture and a calendar on the back wall, a shoe rack, a chair, a mat
     b.box(-0.45, 0.45, y0 + 1.25, y0 + 1.85, z0 + 0.005, z0 + 0.03, [90, 60, 40])
@@ -194,15 +180,12 @@ export class Doors3D {
   make(door) {
     const group = new THREE.Group()
     this.frame(door, group)
-    const carBoxes = door.kind === 'garage' ? new Boxes() : null
-    const room = new THREE.Mesh(buildRoom(door, carBoxes), this.mats.room)
+    const room = new THREE.Mesh(buildRoom(door), this.mats.room)
     group.add(room)
-    const car = carBoxes?.pos.length ? new THREE.Mesh(carBoxes.geometry(), this.mats.room) : null
-    if (car) group.add(car)
     const W = door.u1 - door.u0
     const H = door.y1 - door.y0
-    const entry = { group, door, room, car, W, H }
-    if (door.kind === 'shop' || door.kind === 'garage') {
+    const entry = { group, door, room, W, H }
+    if (door.kind === 'shop') {
       // the shutter (it rolls up into the drum over the opening)
       const shutter = new THREE.Mesh(this.plane, this.mats.shutter.clone())
       shutter.material.map = this.mats.shutter.map.clone()
@@ -257,7 +240,6 @@ export class Doors3D {
     } else if (entry.pivot) {
       entry.pivot.rotation.y = open * 1.7 // into the room
     }
-    if (entry.car) entry.car.visible = !this.carGaraged
   }
 
   drop(id) {
@@ -265,7 +247,6 @@ export class Doors3D {
     if (!e) return
     this.scene.remove(e.group)
     e.room.geometry.dispose()
-    e.car?.geometry.dispose()
     e.group.traverse((o) => { if (o.isMesh && o.material !== this.mats.room) { o.material.map?.dispose?.(); o.material.dispose() } })
     this.entries.delete(id)
   }

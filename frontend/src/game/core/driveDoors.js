@@ -1,5 +1,5 @@
 // The doors you can open and close: every shop front (a rolling shutter), the front door of every
-// house facing a street (a hinged door), your home's door and your garage's shutter.
+// house facing a street (a hinged door) and your home's door. (Your garage is garageHall.js.)
 //
 // Each is an opening cut in its building's wall (StructureLayer leaves the hole), a small lit room
 // behind it you can see into, and the shutter or door itself, animated (Doors3D). Where a door
@@ -34,7 +34,7 @@ export function houseDoor(win, street) {
   return { uc: (Math.floor(bays / 2) + 0.5) * spacing, hw: 0.55, h: Math.min(2.15, win.floorH - 0.5) }
 }
 
-// Is (door) - your home's or garage's, from World.doorOf - on this wall? -> its u along it
+// Is (door) - your home's, from World.doorOf - on this wall? -> its u along it
 function doorOnWall(win, door) {
   if (!door || Math.abs(win.ux * door.ux + win.uz * door.uz) < 0.99) return null
   const nx = win.uz
@@ -44,14 +44,13 @@ function doorOnWall(win, door) {
   return u > 0 && u < win.len ? u : null
 }
 
-// Every door of a building: [{ id, fi, kind: 'shop' | 'house' | 'home' | 'garage', u0, u1, y0, y1,
-// win, unit? }]. Cached on the building; your home and garage change it (world.doorRev).
+// Every door of a building: [{ id, fi, kind: 'shop' | 'house' | 'home', u0, u1, y0, y1,
+// win, unit? }]. Cached on the building; your home changes it (world.doorRev).
 export function buildingDoors(b, world) {
   const rev = world.doorRev || 0
   if (b.doors && b.doorsRev === rev) return b.doors
   const out = []
   const home = world.homeItem?.building === b.id ? world.homeItem : null
-  const garage = world.garageItem?.building === b.id ? world.garageItem : null
   b.faces.forEach((face, fi) => {
     const win = face.win
     if (!win || win.y0 > 0.5) return
@@ -63,17 +62,12 @@ export function buildingDoors(b, world) {
       })
       return
     }
-    const gu = doorOnWall(win, garage)
-    if (gu !== null) {
-      out.push({ id: `${b.id}:${fi}:garage`, fi, kind: 'garage', u0: gu - 1.4, u1: gu + 1.4, y0: 0, y1: 2.55, win })
-      return
-    }
     const hu = doorOnWall(win, home)
     if (hu !== null) {
       out.push({ id: `${b.id}:${fi}:home`, fi, kind: 'home', u0: hu - 0.55, u1: hu + 0.55, y0: 0, y1: 2.15, win })
       return
     }
-    if (home || garage) return // (one door per house: the one that is yours)
+    if (home) return // (one door per house: the one that is yours)
     const d = houseDoor(win, b.height < 40 && wallOnStreet(win, world))
     if (d) out.push({ id: `${b.id}:${fi}:door`, fi, kind: 'house', u0: d.uc - d.hw, u1: d.uc + d.hw, y0: 0.15, y1: d.h, win })
   })
