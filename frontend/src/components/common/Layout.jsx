@@ -12,8 +12,8 @@ const TITLES = {
   '/app': 'get the app — vehnicate',
   '/ellar': 'the Ellar — vehnicate',
   '/vmn': 'merchant network — vehnicate',
-  '/map': 'road defect map — vehnicate',
-  '/maps': 'road defect map — vehnicate',
+  '/map': 'vehnicate: map of road defects',
+  '/maps': 'vehnicate: map of road defects',
   '/contact': 'contact — vehnicate',
   '/waitlist': 'waitlist — vehnicate',
 }
