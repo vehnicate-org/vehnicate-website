@@ -9,6 +9,7 @@ import { signalTiming } from './HomeDrivingWorld'
 import { CANOPY_Y0, CANOPY_Y1 } from './driveTolls'
 import { PED_DRAWN, VEHICLE_DRAWN } from './HomeDrivingTraffic'
 import { depthGrey } from '../render3d/Composite'
+import { BAYS, HALL, PARTS, inHall } from './garageHall'
 
 const EYE_HEIGHT = 1.25 // a driver sitting in a car
 const NEAR = 0.6
@@ -3885,27 +3886,34 @@ function drawHome(ctx, cam, it, distance) {
   ctx.restore()
 }
 
-// Your garage's roller shutter (2.8 m wide), a GARAGE board over it and an orange marker.
+// Your garage (garageHall.js): an orange marker over it. The hall itself is 3D; without WebGL it is
+// painted here, box by box, furthest first.
 function drawGarage(ctx, cam, it, distance) {
-  const fog = fogFactor(distance)
-  const at = (u, y, out = 0.05) => [it.x + it.ux * u + it.nx * out, y, it.z + it.uz * u + it.nz * out]
-  const quad = (u0, u1, y0, y1, out = 0.05) => [...at(u0, y0, out), ...at(u1, y0, out), ...at(u1, y1, out), ...at(u0, y1, out)]
-  const facing = (cam.x - it.x) * it.nx + (cam.z - it.z) * it.nz > 0
-  if (facing && distance < 140) {
-    if (!it.door3d) fillPoly(ctx, cam, quad(-1.55, 1.55, 0, 2.7, 0.04), css([60, 62, 66], fog), null) // frame
-    if (!it.door3d) fillPoly(ctx, cam, quad(-1.4, 1.4, 0, 2.55, 0.06), css([150, 154, 160], fog), null) // shutter
-    if (distance < 60 && !it.door3d) {
-      for (let y = 0.15; y < 2.5; y += 0.17) fillPoly(ctx, cam, quad(-1.4, 1.4, y, y + 0.04, 0.07), css([112, 116, 122], fog), null)
-      fillPoly(ctx, cam, quad(-0.25, 0.25, 0.25, 0.32, 0.08), css([60, 60, 64], fog), null) // handle
-    }
-    fillPoly(ctx, cam, quad(-1.3, 1.3, 2.8, 3.3, 0.07), css([214, 110, 30], fog), null)
-    if (distance < 70) boardText(ctx, cam, (u, y) => at(-1.25 + u, 2.83 + y, 0.09), 2.5, 0.44, 'GARAGE', [255, 250, 236], fog, 800, 10)
+  if (!it.door3d) {
+    const fog = fogFactor(distance)
+    const at = (u, y, z) => [it.x + it.ux * u + it.nx * z, y, it.z + it.uz * u + it.nz * z]
+    const cu = (cam.x - it.x) * it.ux + (cam.z - it.z) * it.uz
+    const cz = (cam.x - it.x) * it.nx + (cam.z - it.z) * it.nz
+    const floor = (u0, u1, z0, z1, rgb) => fillPoly(ctx, cam, [...at(u0, 0, z0), ...at(u1, 0, z0), ...at(u1, 0, z1), ...at(u0, 0, z1)], css(rgb, fog), null)
+    floor(-HALL.hw, HALL.hw, -HALL.d, it.edge, [160, 158, 152])
+    const boxes = PARTS.map(([u0, u1, y0, y1, z0, z1, what]) => [u0, u1, y0, y1, z0, z1, what === 'wall' ? [226, 224, 218] : what === 'post' ? [226, 116, 30] : [70, 72, 78]])
+    it.shutters.forEach((s) => { if (s.open < 0.98) boxes.push([s.u - s.half, s.u + s.half, HALL.openH * s.open, HALL.openH, -0.2, 0, [176, 180, 184]]) })
+    if (distance < 60) BAYS.forEach((b) => { if (b.id !== it.current) boxes.push([b.u - b.hw, b.u + b.hw, 0.3, b.hgt, b.z - b.len / 2, b.z + b.len / 2, [120, 130, 142]]) })
+    boxes.map((b) => [Math.hypot((b[0] + b[1]) / 2 - cu, (b[4] + b[5]) / 2 - cz), b]).sort((p, q) => q[0] - p[0]).forEach(([, [u0, u1, y0, y1, z0, z1, rgb]]) => {
+      const side = (a, b, k) => fillPoly(ctx, cam, [...at(a[0], y0, a[1]), ...at(b[0], y0, b[1]), ...at(b[0], y1, b[1]), ...at(a[0], y1, a[1])], css(scaled(rgb, k), fog), null)
+      if (cz > z1) side([u0, z1], [u1, z1], 0.95)
+      if (cz < z0) side([u0, z0], [u1, z0], 0.85)
+      if (cu < u0) side([u0, z0], [u0, z1], 0.78)
+      if (cu > u1) side([u1, z0], [u1, z1], 0.8)
+      if (cam.eye < y0) fillPoly(ctx, cam, [...at(u0, y0, z0), ...at(u1, y0, z0), ...at(u1, y0, z1), ...at(u0, y0, z1)], css(scaled(rgb, 0.7), fog), null)
+    })
+    if (cz > 0 && distance < 120) boardText(ctx, cam, (u, y) => at(-2.5 + u, HALL.h + 0.5 + y, 0.4), 5, 0.9, 'GARAGE', [255, 176, 102], fog, 800, 10)
   }
   const bob = Math.sin(SKY_T * 2 + 1) * 0.15
-  if (!project(cam, it.x + it.nx * 0.6, 4.1 + bob, it.z + it.nz * 0.6, P1)) return
+  if (inHall(it, cam.x, cam.z) || !project(cam, it.x + it.nx * 0.6, HALL.h + 3.2 + bob, it.z + it.nz * 0.6, P1)) return
   const r = Math.max(5, 0.35 * P1.s)
   ctx.save()
-  ctx.globalAlpha = 0.9 * (1 - fog * 0.6)
+  ctx.globalAlpha = 0.9 * (1 - fogFactor(distance) * 0.6)
   ctx.fillStyle = '#ff8a2a'
   ctx.strokeStyle = 'rgba(255,255,255,.9)'
   ctx.lineWidth = Math.max(1, r * 0.12)
@@ -5375,7 +5383,7 @@ export function drawInterior(ctx, width, height, room, viewer, now, env, extras 
   quad([-dw, 2.25, 0, dw, 2.25, 0, dw, h, 0, -dw, h, 0], wall, 0.9) // over the door
   // the door itself: a shutter that rolls down from its drum, or a door that swings in on its hinge
   if (door.open < 0.99) {
-    if (extras.doorKind === 'shop' || extras.doorKind === 'garage') {
+    if (extras.doorKind === 'shop') {
       const y = 2.25 * door.open
       quad([-dw, y, 0.02, dw, y, 0.02, dw, 2.25, 0.02, -dw, 2.25, 0.02], [176, 180, 184], 0.9)
       for (let s = 2.25 - 0.17; s > y; s -= 0.17) quad([-dw, s, 0.025, dw, s, 0.025, dw, s + 0.04, 0.025, -dw, s + 0.04, 0.025], [120, 124, 130], 0.9)
@@ -5465,10 +5473,9 @@ export function drawInterior(ctx, width, height, room, viewer, now, env, extras 
   ctx.fillRect(0, 0, width, height)
 }
 
-// Name tags in a room (the vehicles in your garage, your wardrobe): pixel letters with a dark outline.
+// Name tags in a room (your wardrobe): pixel letters with a dark outline.
 function drawRoomLabels(ctx, cam, room, extras) {
   ;(room.labels || []).forEach((t) => {
-    if (t.range && Math.hypot(t.x - cam.x, t.z - cam.z) > t.range) return // (garage tags: only the vehicles near you)
     if (!project(cam, t.x, t.y, t.z, P1) || P1.s < 6) return
     const size = clamp(P1.s * 0.16, 9, 30) | 0
     ctx.font = `600 ${size}px "Pixelify Sans", system-ui, sans-serif`
@@ -5481,13 +5488,6 @@ function drawRoomLabels(ctx, cam, room, extras) {
     ctx.fillStyle = extras.current && t.text === extras.current ? '#ffd75e' : '#fffaf0'
     ctx.fillText(t.text, P1.x, P1.y)
   })
-}
-
-// The garage is drawn in 3D (render3d/Garage3D.js); this paints its name tags over it, from the
-// same camera the 2D rooms use.
-export function drawRoomOverlay(ctx, width, height, room, viewer, env, extras = {}) {
-  const cam = makeCamera({ x: viewer.x, z: viewer.z, y: 0, heading: viewer.heading }, width, height, { ...env, foot: true })
-  drawRoomLabels(ctx, cam, room, extras)
 }
 
 // A line on the floor (clipped at the near plane), added to the current path.

@@ -27,6 +27,7 @@ import { Vehicles3D } from './Vehicles3D'
 import { PostFX } from './PostFX'
 import { PixelFX } from './PixelFX'
 import { TEXT_LAYER } from './Composite'
+import { GarageHall3D } from './GarageHall3D'
 import { addNightLight, setNightLights } from './nightLights'
 import { addSkyReflection, setSky } from './skyReflect'
 
@@ -348,6 +349,7 @@ export class GroundLayer {
     this.playerCar = new PlayerCar3D(this.scene)
     this.wreck = new Wreck3D(this.scene) // smoke and fire from a wrecked car (wreckState, set by the game)
     this.doors = new Doors3D(this.scene) // shop shutters and front doors that open, the rooms behind them
+    this.garage = new GarageHall3D(this.scene) // your drive-in garage and the vehicles parked in it
     this.wreckState = null
     this.peopleList = []
 
@@ -624,6 +626,7 @@ export class GroundLayer {
     this.playerArgs = [outside || this.cabinCar || null, !outside && Boolean(this.cabinCar), this.cabinBelt]
     this.wreck.update(this.wreckState, (t0 - (this.lastT || t0)) / 1000)
     this.doors.update(world, cam, L)
+    this.garage.update(world, cam, L)
     this.lastT = t0
     const crowd = this.peopleList
     crowd.length = 0
@@ -784,6 +787,7 @@ export class GroundLayer {
     this.playerCar.dispose()
     this.wreck.dispose()
     this.doors.dispose()
+    this.garage.dispose()
     this.post?.dispose()
     this.pixel?.dispose()
     this.deckTar.dispose()
