@@ -1,6 +1,5 @@
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
-import { Analytics } from '@vercel/analytics/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Layout from './components/common/Layout'
 import Home from './pages/Home'
@@ -16,6 +15,8 @@ import Contact from './pages/Contact'
 import WaitlistPage from './pages/WaitlistPage'
 import Game from './pages/Game'
 import IntroAnimation from './components/common/IntroAnimation'
+import SiteAnalytics from './components/common/SiteAnalytics'
+import { pageName } from './utils/pageTime'
 
 const SPLASH_SESSION_KEY = 'vehnicateSplashPlayed'
 const isGameSubdomain = window.location.hostname.startsWith('game.')
@@ -80,7 +81,7 @@ function App() {
       <AnimatePresence>
         {showSplash && <IntroAnimation onComplete={handleSplashComplete} />}
       </AnimatePresence>
-      <Analytics />
+      <SiteAnalytics page={pageName({ hostname: window.location.hostname, pathname: location.pathname })} />
     </>
   )
 }

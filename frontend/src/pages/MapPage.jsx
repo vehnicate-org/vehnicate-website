@@ -19,17 +19,6 @@ const CITY_SHEET_HANDLE_HEIGHT = 46;
 const CITY_SHEET_COLLAPSED_HEIGHT = 96;
 const CITY_SHEET_ROW_HEIGHT = 43;
 const CITY_SHEET_FOOTER_HEIGHT = 58;
-const MERCHANT_LOCATIONS = [
-  {
-    lat: 13.0360349,
-    lon: 80.1313928,
-    name: "Muthaaramman mini supermarket",
-    directionsUrl: "https://maps.app.goo.gl/s25VMxMpKa3MAF5z7",
-    // Host the storefront photo (Supabase storage bucket, or /public folder)
-    // and drop the URL here. Using a Supabase public URL as an example:
-    photoUrl: "https://mmjusghgeedycrrfdejg.supabase.co/storage/v1/object/public/partner_store_images/muthaaramman_store.jpg",
-  },
-];
 const MIN_ZOOM_FOR_FETCH = 12;
 const MAX_DETAIL_CELLS = 40000; // safety valve — skip fetch if viewport would need more cells than this
 
@@ -443,59 +432,16 @@ function buildHoverHTML(row, param, lastDetectedStr, medianSpeedMps) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="color:#ccc;font-weight:600;">Detections</span>
-        <span style="color:#a855f7;font-weight:700;">${(row.event_id || []).length}</span>
+        <span style="color:#2cc4b9;font-weight:700;">${(row.event_id || []).length}</span>
       </div>
 
     </div>`;
 }
-function buildMerchantFlagIcon() {
-  return L.divIcon({
-    className: "",
-    html: `
-      <svg width="26" height="32" viewBox="0 0 26 32" style="filter:drop-shadow(0 2px 6px rgba(168,85,247,0.55));">
-        <line x1="4" y1="2" x2="4" y2="30" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M4 3 L23 8.5 L4 15 Z" fill="url(#rdmFlagGrad)" stroke="#ec4899" stroke-width="0.8"/>
-        <defs>
-          <linearGradient id="rdmFlagGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#a855f7"/>
-            <stop offset="100%" stop-color="#ec4899"/>
-          </linearGradient>
-        </defs>
-      </svg>`,
-    iconSize: [26, 32],
-    iconAnchor: [4, 30], // pins the base of the pole to the exact coordinate
-  });
+// Too much ground in view to load the road defects for?
+function viewTooWide(map) {
+  return map.getZoom() < MIN_ZOOM_FOR_FETCH || estimateH3CellCount(map.getBounds(), H3_RES) > MAX_DETAIL_CELLS;
 }
 
-function buildMerchantPopupHTML(m) {
-  return `
-    <div style="font-family:monospace;max-width:280px;">
-      ${m.photoUrl ? `
-      <div style="margin:-14px -14px 10px -14px;">
-        <img src="${m.photoUrl}" alt="${m.name}" style="width:100%;height:140px;
-          object-fit:cover;border-radius:10px 10px 0 0;display:block;" />
-      </div>` : ``}
-      <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:2px;">
-        ${m.name}
-      </div>
-      <div style="font-size:10px;font-weight:600;margin-bottom:9px;
-        background:linear-gradient(135deg,#a855f7,#ec4899);
-        -webkit-background-clip:text;-webkit-text-fill-color:transparent;
-        background-clip:text;">
-        vehnicate merchant network
-      </div>
-      <div style="font-size:14px;font-weight:700;color:#fff;margin-bottom:10px;">
-        Ellars redeemable here
-      </div>
-      <div style="font-size:11px;color:#ccc;line-height:1.5;">
-        For directions:
-        <a href="${m.directionsUrl}" target="_blank" rel="noopener noreferrer"
-          style="color:#38bdf8;text-decoration:underline;word-break:break-all;">
-          ${m.directionsUrl}
-        </a>
-      </div>
-    </div>`;
-}
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Ledger&display=swap');
@@ -530,11 +476,13 @@ const styles = `
     border-radius: 16px;
     background: rgba(20,20,30,0.9);
     backdrop-filter: blur(14px);
-    border: 1px solid rgba(255,255,255,0.15);
-    color: rgba(255,255,255,0.85);
+    border: 1px solid #1fa89f;
+    color: #fff;
     font-size: 12.5px;
-    z-index: 1001;   /* was 999 — now wins the stack over #rdm-legend and #rdm-filter-panel (both 999) */
+    z-index: 1001;   /* over #rdm-legend and #rdm-filter-panel (both 999) */
     pointer-events: none;
+    white-space: nowrap;
+    font-weight: 600;
   }
   #rdm-map .leaflet-tile-pane {
     transition: filter 0.75s ease;
@@ -668,7 +616,7 @@ const styles = `
     position: absolute;
     inset: -2px;
     border-radius: 22px;
-    background: linear-gradient(135deg, #a855f7, #ec4899);
+    background: #1fa89f;
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
@@ -695,7 +643,7 @@ const styles = `
     color: white;
     font-size: 14px;
     font-weight: 500;
-    caret-color: #a855f7;
+    caret-color: #2cc4b9;
     position: relative;
     z-index: 2;
   }
@@ -725,7 +673,7 @@ const styles = `
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .rdm-result:hover { background: rgba(168, 85, 247, 0.18); color: white; }
+  .rdm-result:hover { background: rgba(31, 168, 159, 0.18); color: white; }
 
   /* ── Covered cities ── */
   #rdm-city-nav {
@@ -787,8 +735,8 @@ const styles = `
     transition: background 0.2s, border-color 0.2s, transform 0.2s;
   }
   .rdm-city-bubble:hover {
-    background: rgba(168, 85, 247, 0.3);
-    border-color: rgba(168, 85, 247, 0.75);
+    background: rgba(31, 168, 159, 0.3);
+    border-color: rgba(31, 168, 159, 0.75);
     transform: translateX(2px);
   }
   .theme-light .rdm-city-bubble {
@@ -857,7 +805,7 @@ const styles = `
     box-sizing: border-box;
     transition: border-color 0.3s ease, background 0.3s ease;
   }
-  #rdm-theme-toggle:hover { border-color: rgba(168, 85, 247, 0.7); }
+  #rdm-theme-toggle:hover { border-color: rgba(31, 168, 159, 0.7); }
   #rdm-theme-track-icon-top,
   #rdm-theme-track-icon-bottom {
     position: absolute;
@@ -914,7 +862,7 @@ const styles = `
     white-space: nowrap;
     flex-shrink: 0;
   }
-  #rdm-refresh:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(168, 85, 247, 0.7); }
+  #rdm-refresh:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(31, 168, 159, 0.7); }
   #rdm-refresh:disabled { opacity: 0.5; cursor: not-allowed; }
   #rdm-refresh .spin { display: inline-block; animation: rdm-spin 0.8s linear infinite; }
   @keyframes rdm-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -949,9 +897,7 @@ const styles = `
   #rdm-filter-value {
     font-size: 13px;
     font-weight: 700;
-    background: linear-gradient(135deg, #a855f7, #ec4899);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #2cc4b9;
   }
   /* Desktop slider — horizontal */
   #rdm-filter-slider {
@@ -970,18 +916,18 @@ const styles = `
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #a855f7, #ec4899);
+    background: #1fa89f;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(168,85,247,0.5);
+    box-shadow: 0 2px 8px rgba(31, 168, 159, 0.5);
     border: 2px solid rgba(255,255,255,0.9);
   }
   #rdm-filter-slider::-moz-range-thumb {
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #a855f7, #ec4899);
+    background: #1fa89f;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(168,85,247,0.5);
+    box-shadow: 0 2px 8px rgba(31, 168, 159, 0.5);
     border: 2px solid rgba(255,255,255,0.9);
   }
   #rdm-filter-bounds {
@@ -1038,9 +984,9 @@ const styles = `
   .theme-light .rdm-result { color: rgba(255,255,255,0.85); }
   .theme-light .rdm-result:hover { color: #fff; }
   .theme-light #rdm-theme-toggle { background: rgba(18,18,28,0.82); border: 1px solid rgba(0,0,0,0.18); }
-  .theme-light #rdm-theme-toggle:hover { border-color: rgba(168,85,247,0.7); }
+  .theme-light #rdm-theme-toggle:hover { border-color: rgba(31, 168, 159, 0.7); }
   .theme-light #rdm-refresh { background: rgba(18,18,28,0.82); border: 1px solid rgba(0,0,0,0.18); color: #fff; }
-  .theme-light #rdm-refresh:hover { background: rgba(18,18,28,0.92); border-color: rgba(168,85,247,0.7); }
+  .theme-light #rdm-refresh:hover { background: rgba(18,18,28,0.92); border-color: rgba(31, 168, 159, 0.7); }
   .theme-light #rdm-filter-panel { background: rgba(18,18,28,0.82); border: 1px solid rgba(0,0,0,0.18); }
   .theme-light #rdm-filter-title { color: rgba(255,255,255,0.55); }
   .theme-light #rdm-filter-label { color: rgba(255,255,255,0.88); }
@@ -1243,11 +1189,11 @@ const styles = `
     }
     #rdm-city-sheet.is-expanded .rdm-city-sheet-footer { display: block; }
     .rdm-city-sheet-footer a {
-      color: #c084fc;
+      color: #2cc4b9;
       font-weight: 600;
       text-decoration: none;
     }
-    .rdm-city-sheet-footer a:hover { color: #f0abfc; }
+    .rdm-city-sheet-footer a:hover { color: #8be6de; }
 
     /* Last-detected — below search bar, same left edge */
     #rdm-last-detected {
@@ -1272,7 +1218,7 @@ const styles = `
        ════════════════════════════════════════════════ */
     #rdm-filter-panel {
       top: auto;
-      bottom: 170px;
+      bottom: 122px;   /* sheet (96px), then the map credits */
       right: 12px;
       left: auto;
       width: 150px;
@@ -1319,9 +1265,12 @@ const styles = `
       gap: 0;
     }
 
+    /* Zoom hint — above the confidence panel and legend; the opened sheet covers it */
+    #rdm-zoom-hint { bottom: 222px; }
+
     /* Legend stays bottom-left */
     #rdm-legend {
-      bottom: 170px;
+      bottom: 122px;
       left: 12px;
       padding: 10px 12px 8px;
       z-index: 999;
@@ -1373,7 +1322,7 @@ const styles = `
     top: 3px; left: 3px;
     width: 20px; height: 20px;
     border-radius: 50%;
-    background: rgba(236,72,153,0.35);
+    background: rgba(31, 168, 159, 0.4);
     animation: rdm-pin-pulse 1.8s ease-out infinite;
   }
   @keyframes rdm-pin-pulse {
@@ -1524,7 +1473,7 @@ export default function RoadDefectsMap() {
   const irisLayerRef  = useRef(null);
 
   // (the map is outside the site layout, which titles the other pages)
-  useEffect(() => { document.title = "road defect map — vehnicate"; }, []);
+  useEffect(() => { document.title = "vehnicate: map of road defects"; }, []);
 
   // ── Theme ───────────────────────────────────────────────────────────────────
   const [theme, setTheme] = useState("dark");
@@ -1735,7 +1684,7 @@ export default function RoadDefectsMap() {
     const el = sliderRef.current;
     if (!el) return;
     const pct = Number(val);
-    el.style.background = `linear-gradient(to right, #a855f7 ${pct}%, rgba(255,255,255,0.25) ${pct}%)`;
+    el.style.background = `linear-gradient(to right, #2cc4b9 ${pct}%, rgba(255,255,255,0.25) ${pct}%)`;
   }, []);
 
   const handleSliderChange = (e) => {
@@ -1849,17 +1798,6 @@ export default function RoadDefectsMap() {
         { ...tileOptions, pane: "labelsPane" }
       ).addTo(map);
       
-      MERCHANT_LOCATIONS.forEach((m) => {
-        const html = buildMerchantPopupHTML(m);
-        const marker = L.marker([m.lat, m.lon], {
-          icon: buildMerchantFlagIcon(),
-          zIndexOffset: 1500, // sits above ordinary defect circle markers
-        });
-        marker.bindTooltip(html, { direction: "top", offset: [0, -30], opacity: 1 });
-        marker.bindPopup(html, { maxWidth: 300 });
-        marker.addTo(map);
-      });
-
       mapRef.current = map;
       ipLocationPromise.then((ipLoc) => {
         if (mapRef.current !== map) return;
@@ -1880,6 +1818,8 @@ export default function RoadDefectsMap() {
         loadGlobalLastDetected();
       }, 100);
 
+      // (said straight away, rather than once the load in progress is done)
+      map.on("zoomend", () => setTooZoomedOut(viewTooWide(map)));
       map.on("moveend", () => {
         clearTimeout(moveTimer);
         moveTimer = setTimeout(() => {
@@ -1931,24 +1871,16 @@ export default function RoadDefectsMap() {
       return;
     }
 
-    const zoom = map.getZoom();
-    if (zoom < MIN_ZOOM_FOR_FETCH) {
-      setTooZoomedOut(true);
-      return; // no estimate, no polygonToCells, no fetch — instant
-    }
-
-    const estimate = estimateH3CellCount(map.getBounds(), H3_RES);
-    if (estimate > MAX_DETAIL_CELLS) {
-      setTooZoomedOut(true);
-      return; // still skip the expensive enumeration entirely
-    }
-    setTooZoomedOut(false);
+    const tooWide = viewTooWide(map);
+    setTooZoomedOut(tooWide);
+    if (tooWide) return; // no polygonToCells, no fetch — instant
 
     isFetchingRef.current = true;
     try {
       const cells = boundsToH3Cells(map.getBounds());
       if (cells.length > MAX_DETAIL_CELLS) {
         console.warn(`[loadViewport] ${cells.length} cells exceeds detail cap, skipping fetch — zoom in`);
+        setTooZoomedOut(true);
         return;
       }
 
@@ -2123,14 +2055,8 @@ export default function RoadDefectsMap() {
           <div class="rdm-search-pin-pulse"></div>
           <svg width="26" height="26" viewBox="0 0 26 26" style="position:relative;">
             <path d="M13 2C8.6 2 5 5.6 5 10c0 6 8 14 8 14s8-8 8-14c0-4.4-3.6-8-8-8z"
-              fill="url(#rdmPinGrad)" stroke="white" stroke-width="1.2"/>
+              fill="#1fa89f" stroke="white" stroke-width="1.2"/>
             <circle cx="13" cy="10" r="3" fill="white"/>
-            <defs>
-              <linearGradient id="rdmPinGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#a855f7"/>
-                <stop offset="100%" stop-color="#ec4899"/>
-              </linearGradient>
-            </defs>
           </svg>
         </div>`,
       iconSize: [26, 26],
@@ -2298,7 +2224,7 @@ export default function RoadDefectsMap() {
         </div>
 
         {tooZoomedOut && (
-          <div id="rdm-zoom-hint">Zoom in to view road defects</div>
+          <div id="rdm-zoom-hint" role="status">Zoom in to view road defects</div>
         )}
 
         {/* Legend */}

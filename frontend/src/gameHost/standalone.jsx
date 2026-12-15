@@ -4,6 +4,7 @@ import { StrictMode, useCallback, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AnimatePresence } from 'framer-motion'
 import IntroAnimation from '../components/common/IntroAnimation'
+import SiteAnalytics from '../components/common/SiteAnalytics'
 import GameApp from '../game/GameApp'
 import { websiteAdapters } from './websiteAdapters'
 
@@ -20,6 +21,7 @@ function Standalone() {
   return (
     <>
       <GameApp adapters={websiteAdapters} fullPage />
+      <SiteAnalytics page="/game" />
       <AnimatePresence>{intro && <IntroAnimation onComplete={introDone} />}</AnimatePresence>
     </>
   )
