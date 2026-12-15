@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
+import './IntroAnimation.css'
 
 const TIMES_FONT = { fontFamily: '"Times New Roman", Times, serif' }
 

@@ -11,7 +11,12 @@ import { fetchCityCoverage, getEventColor, haversineKm } from "../utils/cityCove
 const H3_RES = 9;
 
 
-const CITY_SHEET_COLLAPSED_HEIGHT = 92;
+const MAP_CREDITS = [
+  ["https://www.openstreetmap.org/copyright", "© OpenStreetMap"],
+  ["https://carto.com/attributions", "CARTO"],
+].map(([href, name]) => `<a href="${href}" target="_blank" rel="noreferrer">${name}</a>`).join(" · ");
+const CITY_SHEET_HANDLE_HEIGHT = 46;
+const CITY_SHEET_COLLAPSED_HEIGHT = 96;
 const CITY_SHEET_ROW_HEIGHT = 43;
 const CITY_SHEET_FOOTER_HEIGHT = 58;
 const MERCHANT_LOCATIONS = [
@@ -495,11 +500,20 @@ function buildMerchantPopupHTML(m) {
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Ledger&display=swap');
 
+  /* Fixed to what the browser really shows: 100vh on a phone includes the part behind the
+     browser's toolbar, which is where the city sheet used to end up. */
   #rdm-container {
-    position: absolute;
+    position: fixed;
     inset: 0;
+    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
+    isolation: isolate;
+    background: #101010;
   }
+  /* the ground colour of the basemap, for the moments before a tile arrives */
+  #rdm-container #rdm-map { background: #101010; }
+  #rdm-container.theme-light, #rdm-container.theme-light #rdm-map { background: #e6e6e6; }
 
   #rdm-map {
     position: absolute;
@@ -545,6 +559,22 @@ const styles = `
     clip-path: circle(0% at 50% 50%);
     will-change: clip-path;
   }
+
+  /* ── Map credits: a quiet line of text, as on the game's map ── */
+  #rdm-container .leaflet-control-attribution {
+    margin: 0;
+    padding: 3px 8px;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+    font: 10px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: nowrap;
+    text-shadow: 0 0 3px #000;
+  }
+  #rdm-container.theme-light .leaflet-control-attribution { color: #000; text-shadow: 0 0 3px #fff; }
+  #rdm-container .leaflet-control-attribution a { color: inherit; text-decoration: none; }
+  #rdm-container .leaflet-control-attribution a:hover,
+  #rdm-container .leaflet-control-attribution a:focus-visible { text-decoration: underline; }
 
   /* ── Watermark — sits above the leaflet attribution, left of the filter panel ── */
   #rdm-watermark {
@@ -783,13 +813,20 @@ const styles = `
     gap: 10px;
   }
 
+  /* Under the refresh button. Teal crumpled paper: grey folds blended over the colour. */
   #rdm-sign-in {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
     height: 42px;
-    padding: 0 16px;
+    padding: 0 18px;
     border-radius: 22px;
-    background: linear-gradient(135deg, #ec4899, #8b5cf6);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    color: #fff;
+    background-color: #1fa89f;
+    background-image: url('/crinkle.svg');
+    background-size: 100% 100%;
+    background-blend-mode: overlay;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #1b2223;
     font-size: 13px;
     font-weight: 600;
     display: flex;
@@ -885,7 +922,7 @@ const styles = `
   /* ── Filter panel (DESKTOP) ── */
   #rdm-filter-panel {
     position: absolute;
-    top: 90px;
+    top: 142px;             /* clear of the sign-in button */
     right: 20px;
     width: 220px;
     z-index: 999;
@@ -1028,7 +1065,7 @@ const styles = `
       height: 32px;
       padding: 0 12px;
       border-radius: 12px;
-      top: 62px;        /* 14px (search top) + 40px (search height) + 8px gap */
+      top: 74px;        /* on a row with Sign in, below the search and the theme toggle */
       bottom: auto;
       left: 50%;
       transform: translateX(-50%);
@@ -1037,8 +1074,9 @@ const styles = `
     /* ════════════════════════════════════════════════
        TOP BAR LAYOUT (mobile) — no badge
        ┌────────────────────────────────────────────┐
-       │ [search_______________________] [↻]  [☽]  │
-       │ [last-detected________________]            │
+       │ [search_______________________]  [☽] [↻]  │
+       │            [vehnicate]           [Sign in] │
+       │ [last-detected___________________________] │
        └────────────────────────────────────────────┘
        ════════════════════════════════════════════════ */
 
@@ -1047,7 +1085,7 @@ const styles = `
       top: 14px;
       right: 12px;
       gap: 8px;
-      align-items: center;
+      align-items: flex-start;
     }
 
     /* Refresh — icon-only compact square */
@@ -1061,9 +1099,10 @@ const styles = `
     }
 
     #rdm-sign-in {
-      height: 40px;
-      padding: 0 10px;
-      border-radius: 14px;
+      top: calc(100% + 8px);
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 12px;
       font-size: 12px;
     }
 
@@ -1087,7 +1126,7 @@ const styles = `
       position: absolute;
       top: 14px;
       left: 12px;
-      right: 156px;   /* controls area includes sign in, refresh, and theme toggle */
+      right: 102px;   /* theme toggle and refresh, and a gap */
       width: auto;
       transform: none;
     }
@@ -1140,10 +1179,16 @@ const styles = `
     }
     .rdm-city-sheet-handle {
       display: flex;
+      flex-direction: column;
+      gap: 7px;
       width: 100%;
-      height: 30px;
+      height: 46px;
+      flex: none;
       align-items: center;
       justify-content: center;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 12px;
+      font-weight: 600;
       padding: 0;
       border: 0;
       background: transparent;
@@ -1206,7 +1251,7 @@ const styles = `
 
     /* Last-detected — below search bar, same left edge */
     #rdm-last-detected {
-      top: 102px;           /* 62px (watermark top) + 32px (watermark height) + 8px gap */
+      top: 116px;           /* 74px (watermark top) + 32px (watermark height) + 10px gap */
       left: 12px;
       right: 12px;
       height: auto;
@@ -1285,7 +1330,7 @@ const styles = `
     .leaflet-bottom.leaflet-right {
       position: fixed !important;
       right: 0 !important;
-      bottom: 96px !important;
+      bottom: 100px !important;
       left: auto !important;
       z-index: 1001 !important;
     }
@@ -1478,6 +1523,9 @@ export default function RoadDefectsMap() {
   const toggleBtnRef  = useRef(null);
   const irisLayerRef  = useRef(null);
 
+  // (the map is outside the site layout, which titles the other pages)
+  useEffect(() => { document.title = "road defect map — vehnicate"; }, []);
+
   // ── Theme ───────────────────────────────────────────────────────────────────
   const [theme, setTheme] = useState("dark");
   const [cityCoverage, setCityCoverage] = useState([]);
@@ -1510,7 +1558,7 @@ export default function RoadDefectsMap() {
 
   const getExpandedCitySheetHeight = () => {
     const rows = Math.ceil(Math.max(1, cityCoverage.length) / 3);
-    const contentHeight = 30 + rows * CITY_SHEET_ROW_HEIGHT + CITY_SHEET_FOOTER_HEIGHT + 8;
+    const contentHeight = CITY_SHEET_HANDLE_HEIGHT + rows * CITY_SHEET_ROW_HEIGHT + CITY_SHEET_FOOTER_HEIGHT + 8;
     const mapHeight = mapDivRef.current?.clientHeight || window.innerHeight;
     return Math.min(
       Math.max(CITY_SHEET_COLLAPSED_HEIGHT, contentHeight),
@@ -1738,6 +1786,7 @@ export default function RoadDefectsMap() {
     const init = () => {
       const ipLocationPromise = fetchIPLocation();
       const map = L.map(mapDivRef.current, {
+        attributionControl: false, // (added below without Leaflet's own flag and link)
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
         zoomControl: false,
@@ -1765,6 +1814,7 @@ export default function RoadDefectsMap() {
         mapInteracted = true;
       });
 
+      L.control.attribution({ prefix: false }).addTo(map);
       L.control.zoom({ position: "bottomright" }).addTo(map);
 
       const tileOptions = {
@@ -1772,9 +1822,24 @@ export default function RoadDefectsMap() {
         maxZoom: 20,
         updateWhenZooming: false,
       };
+      // Underneath: the same map two zoom levels out, stretched, and loaded half a tile beyond the
+      // edges. A handful of tiles covers everything round the view, so dragging uncovers a soft
+      // version of the map at once and the sharp tiles fill in over it.
+      const Underlay = L.TileLayer.extend({
+        _getTiledPixelBounds(center) {
+          const bounds = L.TileLayer.prototype._getTiledPixelBounds.call(this, center);
+          const pad = L.point(512, 512);
+          return L.bounds(bounds.min.subtract(pad), bounds.max.add(pad));
+        },
+      });
+      new Underlay(
+        "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=cb1_2gzd_1_d14af46dbfbc5d8f214caf08",
+        { ...tileOptions, tileSize: 1024, zoomOffset: -2, minZoom: 2, zIndex: 0, updateWhenIdle: false, keepBuffer: 1 }
+      ).addTo(map);
+      // (the labels have a layer of their own; tiles are fetched while you drag, not after)
       L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2gzd_1_d14af46dbfbc5d8f214caf08",
-        { ...tileOptions, attribution: "© OpenStreetMap contributors © CARTO" }
+        "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=cb1_2gzd_1_d14af46dbfbc5d8f214caf08",
+        { ...tileOptions, zIndex: 1, updateWhenIdle: false, keepBuffer: 4, attribution: MAP_CREDITS }
       ).addTo(map);
 
       map.createPane("labelsPane");
@@ -1824,9 +1889,10 @@ export default function RoadDefectsMap() {
       });
     };
 
-    requestAnimationFrame(init);
+    const frame = requestAnimationFrame(init);
 
     return () => {
+      cancelAnimationFrame(frame);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -2150,6 +2216,7 @@ export default function RoadDefectsMap() {
             onClick={handleCitySheetClick}
           >
             <span className="rdm-city-sheet-grip" aria-hidden="true" />
+            <span>{citySheetHeight > CITY_SHEET_COLLAPSED_HEIGHT ? "Regions with data" : "Regions with data · swipe up for all"}</span>
           </button>
           <div className="rdm-city-grid">
             {(citySheetExpanded ? cityCoverage : cityCoverage.slice(0, 3)).map(renderCityBubble)}
@@ -2183,13 +2250,6 @@ export default function RoadDefectsMap() {
 
         {/* Controls: theme toggle + refresh (desktop: top-right row; mobile: same but icon-only refresh) */}
         <div id="rdm-controls-row">
-          <a
-            id="rdm-sign-in"
-            href="https://dashboard.vehnicate.com/"
-            aria-label="Sign in to Vehnicate"
-          >
-            Sign in
-          </a>
           <div
             id="rdm-theme-toggle"
             ref={toggleBtnRef}
@@ -2207,6 +2267,13 @@ export default function RoadDefectsMap() {
           <button id="rdm-refresh" onClick={handleRefresh} disabled={refreshing}>
             <span className={refreshing ? "spin" : ""}>↻</span>
           </button>
+          <a
+            id="rdm-sign-in"
+            href="https://dashboard.vehnicate.com/"
+            aria-label="Sign in to Vehnicate"
+          >
+            Sign in
+          </a>
         </div>
 
         {/* Confidence filter panel */}

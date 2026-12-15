@@ -52,13 +52,15 @@ function App() {
         {isGameSubdomain ? (
           <Route path="*" element={<Game />} />
         ) : isMapSubdomain ? (
-          <Route element={<Layout />}>
-            <Route path="*" element={<MapPage />} />
-          </Route>
+          <Route path="*" element={<MapPage />} />
         ) : (
           <>
             {/* the game runs full page, outside the site layout */}
             <Route path="/game" element={<Game />} />
+            {/* so does the map: with the header and footer underneath it, they showed through
+                wherever a map tile hadn't loaded yet */}
+            <Route path="/map" element={<MapPage />} />
+            <Route path="/maps" element={<MapPage />} />
             <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
               <Route path="/what" element={<What />} />
@@ -67,8 +69,6 @@ function App() {
               <Route path="/ellar" element={<Ellar />} />
               <Route path="/vmn" element={<Vmn />} />
               <Route path="/vmn/how-it-works" element={<VmnHowPage />} />
-              <Route path="/map" element={<MapPage />} />
-              <Route path="/maps" element={<MapPage />} />
               <Route path="/products" element={<Products />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/waitlist" element={<WaitlistPage />} />
@@ -78,7 +78,7 @@ function App() {
         )}
       </Routes>
       <AnimatePresence>
-        {showSplash && !isGameSubdomain && location.pathname !== '/game' && <IntroAnimation onComplete={handleSplashComplete} />}
+        {showSplash && <IntroAnimation onComplete={handleSplashComplete} />}
       </AnimatePresence>
       <Analytics />
     </>

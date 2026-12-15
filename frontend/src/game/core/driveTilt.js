@@ -23,7 +23,8 @@ export function tiltSteering(x, y, z, orientationDeg, ios) {
 }
 
 // The phone turned like a head turning (about the up direction, whatever angle it is held at):
-// degrees per second, positive turning left. From the gyroscope's rotation rate (alpha about the
+// degrees per second, positive turning you left: the right edge of the phone going away from you and
+// the left edge coming towards you turns you left, the opposite turns you right (checked on a phone). From the gyroscope's rotation rate (alpha about the
 // screen's normal, beta about its x axis, gamma about its y axis) and the gravity reading, which
 // says where up is. Below a few degrees a second it's the hand's drift, not a turn.
 export function headTurnRate(rate, x, y, z, ios) {
@@ -35,5 +36,5 @@ export function headTurnRate(rate, x, y, z, ios) {
   const n = Math.hypot(ux, uy, uz)
   if (n < 4) return 0 // (being shaken about, not held)
   const turn = ((rate.beta || 0) * ux + (rate.gamma || 0) * uy + (rate.alpha || 0) * uz) / n
-  return Math.abs(turn) < 8 ? 0 : turn
+  return Math.abs(turn) < 8 ? 0 : -turn
 }

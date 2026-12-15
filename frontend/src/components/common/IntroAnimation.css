@@ -1,0 +1,22 @@
+/* Initial vehnicate brand animation */
+.vehnicate-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+}
+.vehnicate-splash-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  color: #fff;
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1;
+}
+.splash-word-piece { display: inline-block; overflow: hidden; }
+.vehnicate-splash-final { font-size: clamp(20px, 3vw, 32px); }

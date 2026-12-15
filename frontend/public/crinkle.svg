@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48" preserveAspectRatio="none">
+  <!-- Crumpled paper: grey folds, to be blended (overlay) over any colour, with a trace of grain -->
+  <filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter>
+  <path fill="#929292" stroke="#929292" stroke-width=".4" d="M0 0L9 0 12 11z"/>
+  <path fill="#9e9e9e" stroke="#9e9e9e" stroke-width=".4" d="M0 0L12 11 0 10z"/>
+  <path fill="#828282" stroke="#828282" stroke-width=".4" d="M9 0L33 0 12 11z"/>
+  <path fill="#898989" stroke="#898989" stroke-width=".4" d="M33 0L27 21 12 11z"/>
+  <path fill="#8c8c8c" stroke="#8c8c8c" stroke-width=".4" d="M33 0L41 0 50 20z"/>
+  <path fill="#8b8b8b" stroke="#8b8b8b" stroke-width=".4" d="M33 0L50 20 27 21z"/>
+  <path fill="#969696" stroke="#969696" stroke-width=".4" d="M41 0L66 0 50 20z"/>
+  <path fill="#494949" stroke="#494949" stroke-width=".4" d="M66 0L62 15 50 20z"/>
+  <path fill="#727272" stroke="#727272" stroke-width=".4" d="M66 0L80 0 62 15z"/>
+  <path fill="#8f8f8f" stroke="#8f8f8f" stroke-width=".4" d="M80 0L74 9 62 15z"/>
+  <path fill="#747474" stroke="#747474" stroke-width=".4" d="M80 0L96 0 74 9z"/>
+  <path fill="#898989" stroke="#898989" stroke-width=".4" d="M96 0L96 10 74 9z"/>
+  <path fill="#717171" stroke="#717171" stroke-width=".4" d="M0 10L12 11 10 39z"/>
+  <path fill="#8d8d8d" stroke="#8d8d8d" stroke-width=".4" d="M0 10L10 39 0 32z"/>
+  <path fill="#929292" stroke="#929292" stroke-width=".4" d="M12 11L27 21 33 30z"/>
+  <path fill="#8b8b8b" stroke="#8b8b8b" stroke-width=".4" d="M12 11L33 30 10 39z"/>
+  <path fill="#838383" stroke="#838383" stroke-width=".4" d="M27 21L50 20 47 35z"/>
+  <path fill="#919191" stroke="#919191" stroke-width=".4" d="M27 21L47 35 33 30z"/>
+  <path fill="#a5a5a5" stroke="#a5a5a5" stroke-width=".4" d="M50 20L62 15 66 29z"/>
+  <path fill="#939393" stroke="#939393" stroke-width=".4" d="M50 20L66 29 47 35z"/>
+  <path fill="#b6b6b6" stroke="#b6b6b6" stroke-width=".4" d="M62 15L74 9 66 29z"/>
+  <path fill="#707070" stroke="#707070" stroke-width=".4" d="M74 9L83 32 66 29z"/>
+  <path fill="#7e7e7e" stroke="#7e7e7e" stroke-width=".4" d="M74 9L96 10 83 32z"/>
+  <path fill="#505050" stroke="#505050" stroke-width=".4" d="M96 10L96 29 83 32z"/>
+  <path fill="#a7a7a7" stroke="#a7a7a7" stroke-width=".4" d="M0 32L10 39 0 48z"/>
+  <path fill="#7d7d7d" stroke="#7d7d7d" stroke-width=".4" d="M10 39L23 48 0 48z"/>
+  <path fill="#6a6a6a" stroke="#6a6a6a" stroke-width=".4" d="M10 39L33 30 29 48z"/>
+  <path fill="#8a8a8a" stroke="#8a8a8a" stroke-width=".4" d="M10 39L29 48 23 48z"/>
+  <path fill="#696969" stroke="#696969" stroke-width=".4" d="M33 30L47 35 53 48z"/>
+  <path fill="#696969" stroke="#696969" stroke-width=".4" d="M33 30L53 48 29 48z"/>
+  <path fill="#6c6c6c" stroke="#6c6c6c" stroke-width=".4" d="M47 35L66 29 53 48z"/>
+  <path fill="#999999" stroke="#999999" stroke-width=".4" d="M66 29L66 48 53 48z"/>
+  <path fill="#767676" stroke="#767676" stroke-width=".4" d="M66 29L83 32 78 48z"/>
+  <path fill="#787878" stroke="#787878" stroke-width=".4" d="M66 29L78 48 66 48z"/>
+  <path fill="#8c8c8c" stroke="#8c8c8c" stroke-width=".4" d="M83 32L96 29 96 48z"/>
+  <path fill="#8c8c8c" stroke="#8c8c8c" stroke-width=".4" d="M83 32L96 48 78 48z"/>
+  <rect width="96" height="48" filter="url(#n)" opacity=".12"/>
+</svg>

@@ -1180,3 +1180,104 @@
     flex-direction: row;
   }
 }
+
+/* ---- phones and tablets: a clear view. Along the top: Exit, the time, the road you're on, the
+   horn and a menu (camera, sound, headlights, graphics, account); the corners are the thumbs'. */
+.drive-menu-button {
+  position: absolute;
+  z-index: 21;
+  top: 10px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 13px;
+  background: rgba(19, 25, 26, .62);
+  color: #fff;
+  touch-action: manipulation;
+}
+.drive-menu-button.is-on { background: #f0f0f0; color: #151515; }
+.drive-menu-shade { position: absolute; inset: 0; z-index: 19; }
+.drive-menu {
+  position: absolute;
+  z-index: 20;
+  top: 58px;
+  right: 14px;
+  display: grid;
+  gap: 4px;
+  width: 218px;
+  max-height: calc(100% - 70px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 16px;
+  background: rgba(14, 19, 20, .94);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+}
+.drive-menu button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #fff;
+  font: 600 14px Inter, system-ui, sans-serif;
+  text-align: left;
+  touch-action: manipulation;
+}
+.drive-menu button:active { background: rgba(255, 255, 255, .12); }
+.drive-menu b { margin-left: auto; color: #8fe39a; font-weight: 600; font-size: 13px; }
+
+/* what the menu (and the F / R lever) took over */
+.drive-game-section.is-touch :is(.drive-title, .drive-camview, .drive-mute, .drive-account, .drive-beam, .drive-gfx, .drive-wheel-hud .drive-gear-picker, .ellar-day) { display: none; }
+
+.drive-game-section.is-touch .drive-game-footer { top: 10px; bottom: auto; left: 14px; right: auto; }
+.drive-game-section.is-touch .drive-game-footer button { height: 40px; padding: 0 13px; font-size: 13px; white-space: nowrap; }
+.drive-game-section.is-touch .drive-time {
+  top: 10px;
+  bottom: auto;
+  left: 112px;
+  right: auto;
+  transform: none;
+  height: 40px;
+  gap: 6px;
+  padding: 0 5px 0 10px;
+}
+.drive-game-section.is-touch .drive-stalks { top: 10px; right: 62px; bottom: auto; left: auto; }
+.drive-game-section.is-touch .drive-stalks .drive-horn { width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; }
+.drive-game-section.is-touch .drive-stalks .drive-horn small { display: none; }
+
+/* the road's name, up between the two */
+.drive-game-section.is-touch .drive-top { top: 9px; left: 238px; right: 112px; width: auto; transform: none; }
+.drive-game-section.is-touch .drive-location strong { font-size: 17px; }
+.drive-game-section.is-touch .drive-location span { font-size: 13px; }
+
+.drive-game-section.is-touch:has(.drive-pedals) .drive-map-context:not(.is-expanded) { top: 60px; left: 14px; right: auto; width: 158px; height: 88px; }
+.drive-game-section.is-touch .ellar-wallet { top: 60px; left: auto; right: 14px; min-width: 118px; }
+.drive-game-section.is-touch :is(.drive-tilt-hint, .drive-inside-tag, .ellar-nav, .ellar-toasts:not(.is-credits)) { top: 60px; bottom: auto; }
+
+/* the indicators, down beside the speed */
+.drive-game-section.is-touch .drive-ind-buttons { bottom: 52px; }
+.drive-game-section.is-touch .drive-ind-button { width: 38px; height: 38px; font-size: 15px; }
+.drive-game-section.is-touch .drive-ind-button.is-left { right: 70px; }
+.drive-game-section.is-touch .drive-ind-button.is-right { left: 70px; }
+/* (no horn on foot) */
+.drive-game-section.is-touch:has(.drive-pedals.is-walking) .drive-stalks { display: none; }
+/* the walking hint keeps clear of the buttons in the corners */
+.drive-game-section.is-touch:has(.drive-pedals.is-walking) .drive-foot-legend {
+  left: 178px;
+  right: 92px;
+  bottom: 12px;
+  width: auto;
+  max-width: none;
+  transform: none;
+  white-space: normal;
+  text-align: center;
+}
+/* (with the steering arrows on the left, all three walking buttons are on the right) */
+.drive-game-section.is-touch:has(.drive-pedals.is-walking):has(.drive-steer-fallback) .drive-foot-legend { right: 248px; font-size: 11px; }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
-  Camera, Car, Grid2x2, Lightbulb, LightbulbOff, LogIn, MapPin, Megaphone, Moon, RotateCcw, Search, Sun, Sunrise, Sunset, Volume2, VolumeX, X,
+  Camera, Car, Grid2x2, Lightbulb, LightbulbOff, LogIn, MapPin, Megaphone, Menu, Moon, RotateCcw, Search, Sun, Sunrise, Sunset, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { DrivingWorld } from './HomeDrivingWorld'
 import { headTurnRate, tiltSteering } from './driveTilt'
@@ -597,6 +597,7 @@ function HomeDrivingGame() {
   const [limitWarning, setLimitWarning] = useState(false)
   const [clockUi, setClockUi] = useState({ hours: clockRef.current.hours })
   const [mapExpanded, setMapExpanded] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false) // phones: the things you rarely touch
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState({ status: 'idle', results: [], error: '' })
   const [pin, setPin] = useState(null)
@@ -2743,7 +2744,7 @@ function HomeDrivingGame() {
   const phase = phaseOf(clockUi.hours)
 
   return (
-    <section className={`drive-game-section${storyOn ? ' is-story' : ''}${storyMap ? ' is-story-map' : ''}${isTouch && portrait ? ' is-portrait' : ''}${phoneFull ? ' is-phone-full' : ''}`} aria-label="First-person driving game set in Chennai">
+    <section className={`drive-game-section${storyOn ? ' is-story' : ''}${storyMap ? ' is-story-map' : ''}${isTouch && portrait ? ' is-portrait' : ''}${isTouch ? ' is-touch' : ''}${phoneFull ? ' is-phone-full' : ''}`} aria-label="First-person driving game set in Chennai">
       <canvas ref={canvas3dRef} className="drive-game-canvas drive-game-canvas3d" aria-hidden="true" />
       <canvas
         ref={canvasRef}
@@ -2809,7 +2810,13 @@ function HomeDrivingGame() {
       <div className="drive-time" aria-label="Time of day">
         <span className="drive-time-clock">{formatClock(clockUi.hours)}</span>
         <div className="drive-time-picker">
-          {PRESETS.map(({ id, label, hours, Icon }) => (
+          {isTouch ? (() => {
+            // a phone has room for one button: the time of day now, tapped to go to the next
+            const at = Math.max(0, PRESETS.findIndex((p) => p.id === phase))
+            const next = PRESETS[(at + 1) % PRESETS.length]
+            const { Icon: NowIcon, label } = PRESETS[at]
+            return <button type="button" className="is-selected" aria-label={`${label}. Tap for ${next.label.toLowerCase()}`} onClick={() => setTime(next.hours)}><NowIcon size={14} aria-hidden="true" /></button>
+          })() : PRESETS.map(({ id, label, hours, Icon }) => (
             <button
               key={id}
               type="button"
@@ -2824,6 +2831,27 @@ function HomeDrivingGame() {
       </div>
 
       <h2 className="drive-title">vehnicate economy</h2>
+      {isTouch && !storyOn && (
+        <button type="button" className={`drive-menu-button${menuOpen ? ' is-on' : ''}`} aria-label={menuOpen ? 'Close menu' : 'Menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen((on) => !on)}>
+          {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+        </button>
+      )}
+      {isTouch && !storyOn && menuOpen && (
+        <>
+          <div className="drive-menu-shade" onPointerDown={() => setMenuOpen(false)} aria-hidden="true" />
+          <div className="drive-menu" role="group" aria-label="Menu">
+            <button type="button" onClick={cycleCamera}><Camera size={17} aria-hidden="true" /><span>Camera</span><b>{(onFoot ? WALK_LABELS : CAMERA_LABELS)[cameraMode]}</b></button>
+            <button type="button" aria-pressed={!muted} onClick={toggleMute}>{muted ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}<span>Sound</span><b>{muted ? 'Off' : 'On'}</b></button>
+            <button type="button" onClick={cycleBeam}>{beam === 'off' ? <LightbulbOff size={17} aria-hidden="true" /> : <Lightbulb size={17} aria-hidden="true" />}<span>Headlights</span><b>{beam === 'off' ? 'Off' : beam === 'low' ? 'Low' : 'High'}</b></button>
+            <button type="button" aria-pressed={pixelArt} onClick={() => setPixelArt((on) => !on)}><Grid2x2 size={17} aria-hidden="true" /><span>Graphics</span><b>{pixelArt ? 'Pixel' : 'HD'}</b></button>
+            <button type="button" onClick={() => {
+              setMenuOpen(false)
+              setAccountError('')
+              if (account) { directionsToGarage(); setAccountPanel('garage') } else setAccountPanel('signin')
+            }}>{account ? <Car size={17} aria-hidden="true" /> : <LogIn size={17} aria-hidden="true" />}<span>{account ? 'Garage' : 'Sign in'}</span></button>
+          </div>
+        </>
+      )}
       {!storyOn && <button
         type="button"
         className="drive-camview"
