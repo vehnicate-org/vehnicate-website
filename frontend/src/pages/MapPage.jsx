@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { LogIn, Menu, RotateCw, X } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import * as h3 from "h3-js";
@@ -442,6 +443,16 @@ function viewTooWide(map) {
   return map.getZoom() < MIN_ZOOM_FOR_FETCH || estimateH3CellCount(map.getBounds(), H3_RES) > MAX_DETAIL_CELLS;
 }
 
+// The phone menu's paper, from a ball to flat (played backwards to close). It only opens
+// out and closes up: no turning or swaying.
+const CRUMPLE_FRAMES = [
+  [0, "scale(0.34, 0.14)", "28% 12%, 45% 4%, 68% 10%, 84% 20%, 94% 42%, 86% 62%, 78% 84%, 58% 96%, 36% 90%, 18% 78%, 6% 54%, 14% 30%"],
+  [26, "scale(0.6, 0.4)", "10% 8%, 38% 0%, 62% 9%, 96% 3%, 86% 30%, 100% 58%, 84% 92%, 60% 84%, 40% 100%, 8% 90%, 17% 60%, 0% 34%"],
+  [50, "scale(0.84, 0.7)", "2% 4%, 34% 5%, 66% 0%, 97% 5%, 93% 33%, 100% 66%, 92% 98%, 66% 94%, 33% 100%, 4% 95%, 8% 66%, 0% 33%"],
+  [74, "scale(0.96, 0.92)", "0% 1%, 34% 0%, 66% 2%, 100% 0%, 98% 33%, 100% 66%, 99% 100%, 66% 98%, 34% 100%, 0% 99%, 2% 66%, 0% 33%"],
+  [100, "scale(1, 1)", "0% 0%, 34% 0%, 66% 0%, 100% 0%, 100% 33%, 100% 66%, 100% 100%, 66% 100%, 34% 100%, 0% 100%, 0% 66%, 0% 33%"],
+].map(([at, transform, outline]) => `${at}% { visibility: visible; transform: ${transform}; clip-path: polygon(${outline}); }`).join(" ");
+
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Ledger&display=swap');
@@ -790,6 +801,8 @@ const styles = `
     transform: translateY(-1px);
   }
 
+  #rdm-menu { display: none; } /* (phones only) */
+
   /* ── Theme toggle ── */
   #rdm-theme-toggle {
     position: relative;
@@ -1005,74 +1018,121 @@ const styles = `
     /* ── Hide Leaflet zoom buttons on mobile ── */
     .leaflet-control-zoom { display: none !important; }
 
-    /* ── Watermark — above legend, clear of filter bubble ── */
+    /* ── Watermark — top row, level with the menu button ── */
     #rdm-watermark {
       font-size: 16px;
       height: 32px;
       padding: 0 12px;
       border-radius: 12px;
-      top: 74px;        /* on a row with Sign in, below the search and the theme toggle */
+      top: 18px;
       bottom: auto;
       left: 50%;
       transform: translateX(-50%);
     }
 
     /* ════════════════════════════════════════════════
-       TOP BAR LAYOUT (mobile) — no badge
+       TOP BAR LAYOUT (mobile)
        ┌────────────────────────────────────────────┐
-       │ [search_______________________]  [☽] [↻]  │
-       │            [vehnicate]           [Sign in] │
+       │                [vehnicate]             [☰] │
+       │ [search__________________________________] │
        │ [last-detected___________________________] │
        └────────────────────────────────────────────┘
        ════════════════════════════════════════════════ */
 
-    /* Controls row — top-right */
-    #rdm-controls-row {
-      top: 14px;
-      right: 12px;
-      gap: 8px;
-      align-items: flex-start;
-    }
+    /* Refresh, theme and sign-in are in the menu; the legend has no room here */
+    #rdm-controls-row,
+    #rdm-legend { display: none; }
 
-    /* Refresh — icon-only compact square */
-    #rdm-refresh {
-      height: 40px;
-      width: 40px;
-      padding: 0;
-      border-radius: 14px;
-      justify-content: center;
-      font-size: 18px;
-    }
-
-    #rdm-sign-in {
-      top: calc(100% + 8px);
-      height: 32px;
-      padding: 0 12px;
-      border-radius: 12px;
-      font-size: 12px;
-    }
-
-    /* Theme toggle — slightly smaller */
-    #rdm-theme-toggle {
-      width: 28px;
-      height: 52px;
-      border-radius: 14px;
-    }
-    #rdm-theme-knob {
-      width: 20px;
-      height: 20px;
-      left: 4px;
-      right: 4px;
-      transform: translateY(24px);
-    }
-    .theme-light #rdm-theme-knob { transform: translateY(0); }
-
-    /* Search wrap — left edge to right of controls */
-    #rdm-search-wrap {
+    #rdm-menu {
+      display: block;
       position: absolute;
       top: 14px;
+      right: 12px;
+      z-index: 1003;
+    }
+    #rdm-menu-button,
+    #rdm-menu-sheet {
+      background-color: #1fa89f;
+      background-image: url('/crinkle.svg');
+      background-size: 100% 100%;
+      background-blend-mode: overlay;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #1b2223;
+    }
+    #rdm-menu-button {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    /* A crumpled sheet: a ball at the button that opens out flat, and is scrunched up again */
+    #rdm-menu { filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35)); }
+    #rdm-menu-sheet {
+      position: absolute;
+      top: 48px;
+      right: 0;
+      display: grid;
+      width: 76px;
+      padding: 4px 0;
+      border-radius: 14px;
+      overflow: hidden;
+      background-size: 170px 96px;
+      transform-origin: 74% 0;
+      visibility: hidden;
+    }
+    /* the deep creases it has while crumpled */
+    #rdm-menu-sheet::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: url('/crinkle.svg') 0 0 / 62px 44px;
+      mix-blend-mode: hard-light;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #rdm-menu-sheet.is-open { visibility: visible; animation: rdm-uncrumple 0.55s linear; }
+    #rdm-menu-sheet.is-open::before { animation: rdm-uncrumple-creases 0.55s linear; }
+    #rdm-menu-sheet.is-open > * { animation: rdm-uncrumple-words 0.55s linear; }
+    #rdm-menu-sheet.is-closed { animation: rdm-crumple 0.4s linear reverse; }
+    #rdm-menu-sheet.is-closed::before { animation: rdm-crumple-creases 0.4s linear reverse; }
+    #rdm-menu-sheet.is-closed > * { animation: rdm-crumple-words 0.4s linear reverse; }
+    ${["uncrumple", "crumple"].map((name) => `
+    @keyframes rdm-${name} { ${CRUMPLE_FRAMES} }
+    @keyframes rdm-${name}-creases { 0%, 24% { opacity: 1; } 50% { opacity: 0.7; } 74% { opacity: 0.3; } 100% { opacity: 0; } }
+    @keyframes rdm-${name}-words { 0%, 30% { opacity: 0; } 74%, 100% { opacity: 1; } }`).join("")}
+    @media (prefers-reduced-motion: reduce) {
+      #rdm-menu-sheet, #rdm-menu-sheet::before, #rdm-menu-sheet > * { animation: none !important; }
+    }
+    #rdm-menu-sheet > * {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 58px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: 600 12px Inter, system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #rdm-menu-sheet > * + * { border-top: 1px solid rgba(27, 34, 35, 0.22); }
+    #rdm-menu-sheet > *:active { background: rgba(255, 255, 255, 0.22); }
+    #rdm-menu-sheet svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 2; }
+    #rdm-menu-sheet .spin { animation: rdm-spin 0.8s linear infinite; }
+
+    /* Search wrap — full width, under the badge and menu button */
+    #rdm-search-wrap {
+      position: absolute;
+      top: 64px;      /* 14px + 40px (menu button) + 10px gap */
       left: 12px;
-      right: 102px;   /* theme toggle and refresh, and a gap */
+      right: 12px;
       width: auto;
       transform: none;
     }
@@ -1197,7 +1257,7 @@ const styles = `
 
     /* Last-detected — below search bar, same left edge */
     #rdm-last-detected {
-      top: 116px;           /* 74px (watermark top) + 32px (watermark height) + 10px gap */
+      top: 114px;           /* 64px (search top) + 40px (search height) + 10px gap */
       left: 12px;
       right: 12px;
       height: auto;
@@ -1265,17 +1325,9 @@ const styles = `
       gap: 0;
     }
 
-    /* Zoom hint — above the confidence panel and legend; the opened sheet covers it */
+    /* Zoom hint — above the confidence panel; the opened sheet covers it */
     #rdm-zoom-hint { bottom: 222px; }
 
-    /* Legend stays bottom-left */
-    #rdm-legend {
-      bottom: 122px;
-      left: 12px;
-      padding: 10px 12px 8px;
-      z-index: 999;
-    }
-    #rdm-legend-captions { font-size: 9.5px; }
     .leaflet-bottom.leaflet-right {
       position: fixed !important;
       right: 0 !important;
@@ -1594,10 +1646,10 @@ export default function RoadDefectsMap() {
   // ── Iris reveal transition ─────────────────────────────────────────────────
   const isAnimatingRef = useRef(false);
 
-  const toggleTheme = useCallback(() => {
+  const toggleTheme = useCallback((event) => {
     if (isAnimatingRef.current) return;
 
-    const btn = toggleBtnRef.current;
+    const btn = event?.currentTarget || toggleBtnRef.current; // the reveal opens out from what was pressed
     const iris = irisLayerRef.current;
     const container = document.getElementById("rdm-container");
     if (!btn || !iris || !container) {
@@ -1642,6 +1694,21 @@ export default function RoadDefectsMap() {
       isAnimatingRef.current = false;
     }, 750);
   }, []);
+
+  // ── Phones: the menu ───────────────────────────────────────────────────────
+  const [menuOpen, setMenuOpen] = useState(null); // (null: not opened yet, so nothing to crumple up)
+  const menuRef = useRef(null);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onPointer = (e) => { if (!menuRef.current?.contains(e.target)) setMenuOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   // ── Confidence filter (0–100%) ─────────────────────────────────────────────
   const [minConfidence, setMinConfidence] = useState(0);
@@ -2200,6 +2267,34 @@ export default function RoadDefectsMap() {
           >
             Sign in
           </a>
+        </div>
+
+        {/* Phones: the same three controls behind one button, on a sheet of crumpled paper */}
+        <div id="rdm-menu" ref={menuRef}>
+          <button
+            id="rdm-menu-button"
+            type="button"
+            aria-label={menuOpen ? "Close menu" : "Menu"}
+            aria-expanded={Boolean(menuOpen)}
+            aria-controls="rdm-menu-sheet"
+            onClick={() => setMenuOpen((on) => !on)}
+          >
+            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
+          <div id="rdm-menu-sheet" className={menuOpen ? "is-open" : menuOpen === false ? "is-closed" : ""}>
+            <button type="button" onClick={handleRefresh} disabled={refreshing}>
+              <RotateCw size={19} className={refreshing ? "spin" : ""} aria-hidden="true" />
+              Refresh
+            </button>
+            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Light theme" : "Dark theme"}>
+              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
+            <a href="https://dashboard.vehnicate.com/" aria-label="Sign in to Vehnicate">
+              <LogIn size={19} aria-hidden="true" />
+              Sign in
+            </a>
+          </div>
         </div>
 
         {/* Confidence filter panel */}
