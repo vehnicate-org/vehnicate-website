@@ -407,22 +407,6 @@ export function NavBanner({ nav, onStop }) {
   )
 }
 
-const PLACE_ICONS = { food: Utensils, fuel: Fuel, garage: Wrench, grocery: ShoppingBasket, stay: BedDouble, care: Pill }
-
-export function PlaceChips({ active, onPick }) {
-  return (
-    <div className="ellar-place-chips" role="group" aria-label="Show places near you">
-      {PLACE_KINDS.map(({ id, label }) => {
-        const Glyph = PLACE_ICONS[id]
-        return (
-          <button key={id} type="button" className={active === id ? 'is-active' : ''} aria-pressed={active === id} onClick={() => onPick(active === id ? null : id)}>
-            <Glyph size={13} aria-hidden="true" />{label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 export function PlaceList({ places, onPick }) {
   if (!places) return null

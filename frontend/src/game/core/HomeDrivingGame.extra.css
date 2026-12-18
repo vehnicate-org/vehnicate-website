@@ -1281,3 +1281,231 @@
 }
 /* (with the steering arrows on the left, all three walking buttons are on the right) */
 .drive-game-section.is-touch:has(.drive-pedals.is-walking):has(.drive-steer-fallback) .drive-foot-legend { right: 248px; font-size: 11px; }
+
+/* ---- big map: region and places dropdowns, top right */
+.drive-map-menus {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1001;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.drive-map-menu {
+  position: relative;
+}
+
+.drive-map-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 999px;
+  background: rgba(19, 25, 26, .9);
+  color: #fff;
+  font: 650 12px Inter, system-ui, sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
+}
+
+.drive-map-menu-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-map-menu-chevron {
+  flex: none;
+  transition: transform .15s ease;
+}
+
+.drive-map-menu.is-open .drive-map-menu-chevron {
+  transform: rotate(180deg);
+}
+
+.drive-map-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 230px;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 14px;
+  background: rgba(19, 25, 26, .96);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  overscroll-behavior: contain;
+}
+
+.drive-map-menu-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drive-map-menu-list li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drive-map-menu-list li button strong {
+  flex: 1;
+  font: 600 13px Inter, system-ui, sans-serif;
+}
+
+.drive-map-menu-list li button span {
+  color: rgba(255, 255, 255, .55);
+  font: 11px Inter, system-ui, sans-serif;
+}
+
+.drive-map-menu-list li button:hover,
+.drive-map-menu-list li button:focus-visible {
+  background: rgba(255, 255, 255, .1);
+}
+
+.drive-map-menu-list li button.is-active {
+  background: #e6f4cf;
+  color: #18201a;
+}
+
+.drive-map-menu-list li button.is-active span {
+  color: rgba(24, 32, 26, .6);
+}
+
+.drive-map-menu-list li button.is-quiet {
+  color: rgba(255, 255, 255, .7);
+}
+
+.drive-map-menu-near {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+}
+
+.drive-map-menu-near .ellar-place-list {
+  max-height: none;
+}
+
+/* the search keeps to the left of the dropdowns */
+.drive-map-context.is-expanded .drive-map-panel {
+  right: 260px;
+}
+
+.drive-map-note.is-hint {
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(19, 25, 26, .78);
+  color: rgba(255, 255, 255, .85);
+  font-size: 11px;
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+  .drive-map-context.is-expanded .drive-map-panel {
+    right: 10px;
+  }
+
+  .drive-map-menus {
+    top: 60px;
+  }
+
+  .drive-map-menu-button {
+    max-width: 140px;
+    padding: 7px 10px;
+  }
+
+  .drive-map-menu-list {
+    max-height: calc(100vh - 120px);
+  }
+
+  .drive-map-note.is-hint {
+    display: none;
+  }
+}
+
+/* ---- loading bar on the start panel */
+.drive-loading {
+  width: min(380px, 78vw);
+  color: #fff;
+  text-align: left;
+}
+
+.drive-loading-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: 600 14px Inter, system-ui, sans-serif;
+}
+
+.drive-loading-head strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-loading-track {
+  height: 8px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+}
+
+.drive-loading-track i {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #e6f4cf;
+  transition: width .25s linear;
+}
+
+/* a sheen running along the bar, so it plainly isn't stuck */
+.drive-loading-track i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  transform: translateX(-100%);
+  animation: drive-loading-sheen 1.4s ease-in-out infinite;
+}
+
+@keyframes drive-loading-sheen {
+  to { transform: translateX(100%); }
+}
+
+.drive-loading small {
+  display: block;
+  color: rgba(255, 255, 255, .72);
+  font: 12px Inter, system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-loading-track i::after { animation: none; }
+}
+
+.drive-map-menu-near .ellar-place-list {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+/* the "press E" hints are for the street, not the big map */
+.drive-game-section:has(.drive-map-context.is-expanded) .drive-prompt {
+  display: none;
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
-  Camera, Car, Grid2x2, Lightbulb, LightbulbOff, LogIn, MapPin, Megaphone, Menu, Moon, RotateCcw, Search, Sun, Sunrise, Sunset, Volume2, VolumeX, X,
+  Camera, Car, Globe2, Grid2x2, Home, LayoutGrid, Lightbulb, LightbulbOff, LogIn, MapPin, Megaphone, Menu, Moon, RotateCcw, Search, Sun, Sunrise, Sunset, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { DrivingWorld } from './HomeDrivingWorld'
 import { headTurnRate, tiltSteering } from './driveTilt'
@@ -28,7 +28,10 @@ import { Guide, speak } from './driveTalk'
 import { Economy, menuFor, PLACE_KINDS } from './driveEconomy'
 import { findRoute, navigate } from './driveRoute'
 import { STORY_AUDIO, STORY_LENGTH, cueAt, storyAnchors, storyCamera, storyFade, storyActors, clearStoryActors, storyMapOn } from './driveStory'
-import { ActionScene, NavBanner, PaySlip, PlaceChips, PlaceList, Refuel, RotateGate, ShopPanel, SleepFade, StoryOverlay, Toasts, Wallet } from './HomeDrivingEllar'
+import { LoadingBar, MapMenu } from './MapMenus'
+import { saveLoadTime } from './loadTimes'
+import { PLACE_ICONS } from './placeIcons'
+import { ActionScene, NavBanner, PaySlip, PlaceList, Refuel, RotateGate, ShopPanel, SleepFade, StoryOverlay, Toasts, Wallet } from './HomeDrivingEllar'
 import './HomeDrivingGame.css'
 import './HomeDrivingGame.extra.css'
 
@@ -603,6 +606,8 @@ function HomeDrivingGame() {
   const [travel, setTravel] = useState({ status: 'idle', place: '', error: '' })
   const coverageRef = useRef(null)
   const [places, setPlaces] = useState([])
+  const [region, setRegion] = useState('Chennai')
+  const [loadStep, setLoadStep] = useState(() => ({ step: 'coverage', since: performance.now() }))
   const [coverageReady, setCoverageReady] = useState(0)
   // the Ellar Universe: economy, opening story, shops, home
   const econRef = useRef(null)
@@ -681,8 +686,13 @@ function HomeDrivingGame() {
       try {
         // where vehnicate has data; if it can't be read the whole of Chennai is open instead
         let coverage = null
+        const t0 = performance.now()
+        setLoadStep({ step: 'coverage', since: t0 })
         try { coverage = await loadCoverage() } catch { coverage = null }
         if (controller.signal.aborted) return
+        const t1 = performance.now()
+        saveLoadTime('coverage', (t1 - t0) / 1000)
+        setLoadStep({ step: 'map', since: t1 })
         coverageRef.current = coverage
         const origin = CITY.origin
         // everyone starts at the same spot, on every device, and nowhere else
@@ -706,6 +716,7 @@ function HomeDrivingGame() {
         }
         if (lastError) throw lastError
         if (controller.signal.aborted) return
+        saveLoadTime('map', (performance.now() - t1) / 1000)
         const traffic = new Traffic(world)
         world.traffic = traffic
         worldRef.current = world
@@ -2974,21 +2985,64 @@ function HomeDrivingGame() {
                 ))}
               </ul>
             )}
-            {search.status !== 'done' && <PlaceChips active={placeKind} onPick={setPlaceKind} />}
-            {placeKind && search.status !== 'done' && <PlaceList places={placeList} onPick={(p) => setPin({ lat: p.lat, lon: p.lon, name: p.name })} />}
-            {search.status !== 'done' && !placeKind && (
-              <div className="drive-map-places" aria-label="Places with vehnicate data">
-                {(coverageRef.current ? places : CITY.places).map((place) => (
-                  <button key={place.id} type="button" title={place.note} onClick={() => travelTo(place)}>
-                    <MapPin size={12} aria-hidden="true" />{place.name}
-                  </button>
-                ))}
-              </div>
-            )}
             {search.status === 'empty' && <p className="drive-map-note">Nothing found. Try a nearby landmark or area name.</p>}
             {search.status === 'error' && <p className="drive-map-note is-error">{search.error}</p>}
             {travel.status === 'error' && <p className="drive-map-note is-error">{travel.error}</p>}
-            {!pin && !placeKind && search.status !== 'done' && <p className="drive-map-note">Pick a place, search, or tap a green road on the map to drop a pin. Only roads vehnicate users have driven are in the game.</p>}
+            {!pin && !placeKind && search.status !== 'done' && <p className="drive-map-note is-hint">Tap a green road to drop a pin. Only roads vehnicate users have driven are in the game.</p>}
+          </div>
+        )}
+        {mapExpanded && (
+          <div className="drive-map-menus">
+            <MapMenu label={region} icon={Globe2} title="Regions with vehnicate data">
+              {(close) => (
+                <ul aria-label="Regions with vehnicate data">
+                  {(coverageRef.current ? places : CITY.places).map((place) => (
+                    <li key={place.id}>
+                      <button type="button" className={place.name === region ? 'is-active' : ''} onClick={() => { close(); setRegion(place.name); travelTo(place) }}>
+                        <strong>{place.name}</strong>{place.note && <span>{place.note}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </MapMenu>
+            <MapMenu
+              label={PLACE_KINDS.find((k) => k.id === placeKind)?.label || 'Places'}
+              icon={placeKind ? PLACE_ICONS[placeKind] : LayoutGrid}
+              title="Show places on the map"
+            >
+              {(close) => {
+                const world = worldRef.current
+                const home = econRef.current?.state.home
+                const showAt = (x, z, name) => {
+                  const ll = world.toLatLon(x, z)
+                  setPlaceKind(null)
+                  setPin({ lat: ll.lat, lon: ll.lon, name })
+                  mapInstanceRef.current?.setView([ll.lat, ll.lon], 17)
+                  close()
+                }
+                return (
+                  <>
+                    <ul aria-label="Your places">
+                      {world && home && <li><button type="button" onClick={() => showAt(home.x, home.z, 'Home')}><Home size={14} aria-hidden="true" /><strong>Home</strong></button></li>}
+                      {world?.garageItem && <li><button type="button" onClick={() => showAt(world.garageItem.x, world.garageItem.z, 'Your garage')}><Car size={14} aria-hidden="true" /><strong>Your garage</strong></button></li>}
+                      {PLACE_KINDS.map(({ id, label }) => {
+                        const Glyph = PLACE_ICONS[id]
+                        return (
+                          <li key={id}>
+                            <button type="button" className={placeKind === id ? 'is-active' : ''} aria-pressed={placeKind === id} onClick={() => { setPlaceKind(placeKind === id ? null : id); close() }}>
+                              <Glyph size={14} aria-hidden="true" /><strong>{label}</strong>
+                            </button>
+                          </li>
+                        )
+                      })}
+                      {placeKind && <li><button type="button" className="is-quiet" onClick={() => { setPlaceKind(null); close() }}><X size={14} aria-hidden="true" /><strong>Hide places</strong></button></li>}
+                    </ul>
+                    {placeKind && <div className="drive-map-menu-near"><PlaceList places={placeList} onPick={(p) => { setPin({ lat: p.lat, lon: p.lon, name: p.name }); close() }} /></div>}
+                  </>
+                )
+              }}
+            </MapMenu>
           </div>
         )}
         {mapExpanded && pin && (
@@ -3003,7 +3057,7 @@ function HomeDrivingGame() {
 
       {!running && !storyOn && (
         <div className={`drive-start-panel ${worldState.status === 'error' ? 'has-error' : ''}`} role="status" aria-live="polite">
-          <span>{statusMessage}</span>
+          {worldState.status === 'loading' ? <LoadingBar step={loadStep.step} since={loadStep.since} /> : <span>{statusMessage}</span>}
           {worldState.status === 'ready' && (
             <p><kbd>W</kbd> accelerate <i /> <kbd>A</kbd> steer left <i /> <kbd>D</kbd> steer right <i /> <kbd>S</kbd> brake <i /> <kbd>F</kbd> forward <i /> <kbd>R</kbd> reverse <i /> <kbd>H</kbd> horn <i /> <kbd>L</kbd> headlights <i /> <kbd>←</kbd><kbd>→</kbd> indicators <i /> <kbd>E</kbd> walk <i /> <kbd>Q</kbd> shop / sleep / refuel <i /> <kbd>C</kbd> camera <i /> <kbd>Drag</kbd> look around</p>
           )}
