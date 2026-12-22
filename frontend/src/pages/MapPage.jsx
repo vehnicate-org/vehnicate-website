@@ -71,81 +71,17 @@ async function fetchIPLocation(timeoutMs = 2500) {
 }
 
 // ─── Supabase fetchers ────────────────────────────────────────────────────────
-async function fetchEventsSessionInfo(eventIds) {
-  if (!eventIds.length) return {};
-
-  const CHUNK_SIZE = 100;
-  const chunk = (arr) => {
-    const out = [];
-    for (let i = 0; i < arr.length; i += CHUNK_SIZE) out.push(arr.slice(i, i + CHUNK_SIZE));
-    return out;
-  };
-
-  const eventResults = await Promise.all(
-    chunk(eventIds).map(async (ids) => {
-      const { data, error } = await supabase
-        .from("imu_events")
-        .select("imu_events_id, session_id, start_time, end_time")
-        .in("imu_events_id", ids);
-      if (error) { console.error("[supabase] imu_events (session info):", error); return []; }
-      return data || [];
-    })
-  );
-  const events = eventResults.flat();
-
-  const sessionIds = [...new Set(events.map((e) => e.session_id))];
-  if (!sessionIds.length) return {};
-
-  const sessionResults = await Promise.all(
-    chunk(sessionIds).map(async (ids) => {
-      const { data, error } = await supabase
-        .from("sessions")
-        .select("session_id, imu_only")
-        .in("session_id", ids);
-      if (error) { console.error("[supabase] sessions (imu_only):", error); return []; }
-      return data || [];
-    })
-  );
-  const sessions = sessionResults.flat();
-
-  const imuOnlyBySession = {};
-  sessions.forEach((s) => { imuOnlyBySession[s.session_id] = s.imu_only; });
-
-  const map = {};
-  events.forEach((ev) => {
-    map[ev.imu_events_id] = {
-      session_id: ev.session_id,
-      start_time: ev.start_time,
-      end_time: ev.end_time,
-      imu_only: imuOnlyBySession[ev.session_id] ?? true,
-    };
-  });
-  return map;
-}
-
-// Walk a defect point's event_id array (chronological, oldest → newest) from
-// the end, and return the most recent eid whose session has imu_only=false.
-// Returns null if every session covering this point is imu_only.
-function pickImageEligibleEventId(eventIds, sessionInfoMap) {
-  for (let i = eventIds.length - 1; i >= 0; i--) {
-    const eid = eventIds[i];
-    const info = sessionInfoMap[eid];
-    if (info && info.imu_only === false) return eid;
-  }
-  return null;
-}
+// The public map reads only the safe view / functions in Supabase (network_defects,
+// defect_event_info, latest_defect_location). They carry no user, trip or session ids.
+// Defect photos are private for now, so this map shows none.
 
 // Fallback lookup used only when a row has no last_confirmed_at (e.g. a
 // point with a single detection, where the backend's "new point" insert
 // path doesn't stamp last_confirmed_at).
 async function fetchEventDetails(eid) {
-  const { data, error } = await supabase
-    .from("imu_events")
-    .select("start_time, median_speed_mps")
-    .eq("imu_events_id", eid)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("defect_event_info", { event_ids: [String(eid)] });
   if (error) { console.error("[supabase] event details:", error); return null; }
-  return data || null;
+  return data?.[0] || null;
 }
 
 async function fetchEventsForCells(cells, cachedCells, minConfidencePct) {
@@ -161,7 +97,7 @@ async function fetchEventsForCells(cells, cachedCells, minConfidencePct) {
   const results = await Promise.all(
     chunks.map(async (chunk) => {
       let query = supabase
-        .from("hexagons")
+        .from("network_defects")
         .select("h3_index, lat, lon, parameter, event_id, confidence, last_confirmed_at, jerk_values")
         .in("h3_index", chunk);
       if (minConfidencePct === 0) {
@@ -180,54 +116,11 @@ async function fetchEventsForCells(cells, cachedCells, minConfidencePct) {
   return results.flat();
 }
 
-async function fetchFramesForEvents(eventIds) {
-  if (!eventIds.length) return {};
-
-  const { data: events, error: evErr } = await supabase
-    .from("imu_events")
-    .select("imu_events_id, session_id, start_time, end_time")
-    .in("imu_events_id", eventIds);
-  if (evErr) { console.error("[supabase] imu_events:", evErr); return {}; }
-
-  const map = {};
-  await Promise.all(
-    (events || []).map(async (ev) => {
-      const startMs = new Date(ev.start_time).getTime();
-      const endMs   = new Date(ev.end_time).getTime();
-
-      const { data: frames, error: frErr } = await supabase
-        .from("frames")
-        .select("frame_id, session_id, timestamp_ms, image_path")
-        .eq("session_id", ev.session_id)
-        .gte("timestamp_ms", startMs - 3500)
-        .lte("timestamp_ms", endMs + 1000)
-        .order("timestamp_ms", { ascending: true })
-        .limit(8);
-      if (frErr) { console.error("[supabase] frames:", frErr); return; }
-
-      map[ev.imu_events_id] = (frames || []).map(f => ({
-        url: f.image_path,
-        timestamp_ms: f.timestamp_ms,
-      }));
-    })
-  );
-  return map;
-}
-
 async function fetchGlobalLastDetected() {
-  const { data, error } = await supabase
-    .from("imu_events")
-    .select("imu_events_id, start_time, path")
-    .order("start_time", { ascending: false })
-    .limit(1);
+  const { data, error } = await supabase.rpc("latest_defect_location");
   if (error) { console.error("[supabase] global last-detected:", error); return null; }
-  if (!data || !data.length) return null;
-
-  const latestEvent = data[0];
-  if (!latestEvent.path || !latestEvent.path.length) return null;
-
-  const [lat, lon] = latestEvent.path[latestEvent.path.length - 1];
-  return { eid: latestEvent.imu_events_id, startTime: latestEvent.start_time, lat, lon };
+  if (!data || data.lat == null || data.lon == null) return null;
+  return { eid: data.imu_events_id, startTime: data.start_time, lat: data.lat, lon: data.lon };
 }
 
 async function reverseGeocodeCityLocality(lat, lon) {
@@ -347,7 +240,7 @@ async function buildImagePopupHTML(row, param, frames, rotation = 0, opts = {}) 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         ${tsStr
           ? `<span style="font-size:11px;color:#ccc;">${tsStr}</span>`
-          : `<span style="font-size:11px;color:#ccc;">${eid ? `Event ${eid}` : "No verified footage"}</span>`}
+          : `<span style="font-size:11px;color:#ccc;">${eid ? `Event ${eid}` : "Road defect"}</span>`}
         <div style="display:flex;align-items:center;gap:6px;">
           <span style="font-size:12px;font-weight:700;color:${color};
             background:rgba(0,0,0,0.3);padding:2px 8px;border-radius:99px;">
@@ -378,7 +271,7 @@ async function buildImagePopupHTML(row, param, frames, rotation = 0, opts = {}) 
     html += `</div>`;
   } else {
     html += `<div style="font-size:11px;color:#555;font-style:italic;">
-      ${eid ? "No frames" : "No verified footage available for this defect yet"}
+      ${eid ? "No frames" : "Photos aren't shown on the public map right now"}
     </div>`;
   }
 
@@ -1515,7 +1408,6 @@ export default function RoadDefectsMap() {
   const imageCacheRef = useRef({});
   const markersByEidRef  = useRef({});
   const rotationCacheRef = useRef({});
-  const imageEligibilityCacheRef = useRef({}); // rowKey -> eligible eid (or null)
   const eventDetailsCacheRef = useRef({}); // eid -> start_time and median_speed_mps
   const fetchedCells  = useRef(new Map());
   const isFetchingRef = useRef(false);
@@ -2021,7 +1913,6 @@ export default function RoadDefectsMap() {
       const eventIds = row.event_id || [];
       const lastEid = eventIds[eventIds.length - 1];
       const color   = getEventColor(param);
-      const rowKey  = `${lat.toFixed(6)},${lon.toFixed(6)}`;
 
       const marker = L.circle([lat, lon], {
         radius: 4,
@@ -2070,28 +1961,9 @@ export default function RoadDefectsMap() {
       });
 
       marker.on("click", async () => {
-        let eligibleEid = imageEligibilityCacheRef.current[rowKey];
-
-        if (eligibleEid === undefined) {
-          const sessionInfoMap = await fetchEventsSessionInfo(row.event_id || []);
-          eligibleEid = pickImageEligibleEventId(row.event_id || [], sessionInfoMap);
-          imageEligibilityCacheRef.current[rowKey] = eligibleEid; // may be null — cached either way
-        }
-
-        if (!eligibleEid) {
-          const html = await buildImagePopupHTML(row, param, [], 0, {});
-          marker.bindPopup(html, { maxWidth: 520, maxHeight: 460 }).openPopup();
-          return;
-        }
-
-        if (!imageCacheRef.current[eligibleEid]) {
-          Object.assign(imageCacheRef.current, await fetchFramesForEvents([eligibleEid]));
-        }
-        markersByEidRef.current[eligibleEid] = { marker, row, param };
-        const rotation = rotationCacheRef.current[eligibleEid] || 0;
-        const html = await buildImagePopupHTML(
-          row, param, imageCacheRef.current[eligibleEid] || [], rotation, { eid: eligibleEid }
-        );
+        // Photos are paused on the public map. To bring them back, pass the defect's
+        // frames and { eid } here (see git history for the previous version).
+        const html = await buildImagePopupHTML(row, param, [], 0, {});
         marker.bindPopup(html, { maxWidth: 520, maxHeight: 460 }).openPopup();
       });
 
@@ -2145,7 +2017,6 @@ export default function RoadDefectsMap() {
 
     clearDetailLayers();
     eventCacheRef.current = {};
-    imageEligibilityCacheRef.current = {};
     fetchedCells.current = new Map();
     isFetchingRef.current = false;
 
