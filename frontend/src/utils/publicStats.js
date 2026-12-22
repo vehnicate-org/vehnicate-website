@@ -1,47 +1,22 @@
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://mmjusghgeedycrrfdejg.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_unNgZxi4yyID9qAAy3d2dg_dGJLpv3N'
 const ELLAR_TOTALS_URL = 'https://web-production-d6ce5f13.up.railway.app/public/ellar-totals'
-const PAGE_SIZE = 1000
 
 const headers = {
   apikey: SUPABASE_PUBLISHABLE_KEY,
   Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
 }
 
-async function fetchSessionRows(signal) {
-  const rows = []
-
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const url = new URL('/rest/v1/sessions', SUPABASE_URL)
-    url.searchParams.set('select', 'session_id,user_id,distance')
-    url.searchParams.set('distance', 'gt.0')
-    url.searchParams.set('order', 'session_id.asc')
-
-    const response = await fetch(url, {
-      headers: { ...headers, Range: `${offset}-${offset + PAGE_SIZE - 1}` },
-      signal,
-    })
-    if (!response.ok) throw new Error(`Sessions query failed: ${response.status}`)
-
-    const page = await response.json()
-    rows.push(...page)
-    if (page.length < PAGE_SIZE) return rows
-  }
-}
-
-async function fetchDefectCount(signal) {
-  const url = new URL('/rest/v1/hexagons', SUPABASE_URL)
-  url.searchParams.set('select', 'h3_index')
-  const response = await fetch(url, {
-    method: 'HEAD',
-    headers: { ...headers, Prefer: 'count=exact', Range: '0-0' },
+// Totals only: individual trips and drivers are private.
+async function fetchNetworkTotals(signal) {
+  const response = await fetch(new URL('/rest/v1/rpc/public_network_totals', SUPABASE_URL), {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: '{}',
     signal,
   })
-  if (!response.ok) throw new Error(`Defect count query failed: ${response.status}`)
-
-  const total = response.headers.get('content-range')?.match(/\/(\d+)$/)?.[1]
-  if (total === undefined) throw new Error('Defect count was not returned')
-  return Number(total)
+  if (!response.ok) throw new Error(`Network totals query failed: ${response.status}`)
+  return response.json()
 }
 
 async function fetchEllarTotal(signal) {
@@ -62,25 +37,18 @@ export async function fetchPublicStats(signal) {
     ellarsInNetwork: null,
   }
 
-  const [sessionsResult, defectsResult, ellarsResult] = await Promise.allSettled([
-    fetchSessionRows(signal),
-    fetchDefectCount(signal),
+  const [totalsResult, ellarsResult] = await Promise.allSettled([
+    fetchNetworkTotals(signal),
     fetchEllarTotal(signal),
   ])
 
-  if (sessionsResult.status === 'fulfilled') {
-    let distance = 0
-    const drivers = new Set()
-    sessionsResult.value.forEach((session) => {
-      const km = Number(session.distance)
-      if (Number.isFinite(km) && km > 0) distance += km
-      if (session.user_id) drivers.add(session.user_id)
-    })
-    stats.kilometresDriven = distance
-    stats.drivers = drivers.size
+  if (totalsResult.status === 'fulfilled') {
+    const { distance, drivers, defects } = totalsResult.value || {}
+    if (Number.isFinite(distance)) stats.kilometresDriven = distance
+    if (Number.isFinite(drivers)) stats.drivers = drivers
+    if (Number.isFinite(defects)) stats.defectsMapped = defects
   }
 
-  if (defectsResult.status === 'fulfilled') stats.defectsMapped = defectsResult.value
   if (ellarsResult.status === 'fulfilled') stats.ellarsInNetwork = ellarsResult.value
 
   return stats

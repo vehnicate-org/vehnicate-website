@@ -68,15 +68,15 @@ export function loadCoverage() {
     let raw = cached
     if (!raw) {
       const [hexes, events] = await Promise.all([
-        pages('hexagons', 'h3_index,lat,lon,confidence,parameter,osm_way_id', (q) => q.order('id')),
-        pages('imu_events', 'osm_way_id,path', (q) => q.not('osm_way_id', 'is', null).order('imu_events_id')),
+        pages('network_defects', 'h3_index,lat,lon,confidence,parameter,osm_way_id', (q) => q.order('id')),
+        pages('network_event_points', 'osm_way_id,lat,lon', (q) => q.order('osm_way_id').order('lat').order('lon')),
       ])
       raw = {
         at: Date.now(),
         hexes: hexes.filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lon))
           .map((h) => [h.h3_index, +h.lat.toFixed(6), +h.lon.toFixed(6), Math.round(((c) => (c > 0 && c <= 1 ? c * 100 : c))(Number(h.confidence) || 0)), h.osm_way_id || '', +(Number(h.parameter) || 0).toFixed(3)]),
         ways: [...new Set(events.map((e) => String(e.osm_way_id)))],
-        points: events.map((e) => (Array.isArray(e.path) && e.path[0] ? [+Number(e.path[0][0]).toFixed(5), +Number(e.path[0][1]).toFixed(5)] : null)).filter(Boolean),
+        points: events.filter((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon)).map((e) => [e.lat, e.lon]),
       }
       try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(raw)) } catch { /* storage full: fine */ }
     }
